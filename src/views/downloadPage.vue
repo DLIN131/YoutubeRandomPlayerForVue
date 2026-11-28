@@ -37,15 +37,16 @@
       </div>
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
         <div
-          v-for="item in visibleData"
+          v-for="(item, index) in visibleData"
           :key="item.id"
           class="download-card group p-3 rounded-2xl flex flex-col gap-3"
         >
           <div class="relative aspect-video rounded-xl overflow-hidden bg-white/5">
+            <!-- 第一排一打開就看得到，不要延遲載入 -->
             <img
               :src="item.snippet.thumbnails.medium.url"
               alt=""
-              loading="lazy"
+              :loading="index < 10 ? 'eager' : 'lazy'"
               decoding="async"
               class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
             >
