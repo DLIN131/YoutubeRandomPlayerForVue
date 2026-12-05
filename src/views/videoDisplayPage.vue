@@ -73,6 +73,16 @@
             <div class="mt-1 flex items-start gap-2">
               <h2 class="flex-1 min-w-0 text-lg sm:text-xl font-bold text-white leading-snug line-clamp-2 select-text" :title="title">{{ title }}</h2>
               <button
+                v-if="!audioTrack"
+                :class="['copy-btn', { 'is-on': settings.showLyrics }]"
+                :aria-label="settings.showLyrics ? 'Hide lyrics' : 'Show lyrics'"
+                :aria-pressed="settings.showLyrics"
+                :title="settings.showLyrics ? 'Hide lyrics' : 'Show lyrics'"
+                @click="settings.showLyrics = !settings.showLyrics"
+              >
+                <uiIcon name="lyrics" :size="16" />
+              </button>
+              <button
                 class="copy-btn"
                 :class="{ 'is-copied': copied }"
                 :aria-label="copied ? 'Title copied' : 'Copy song title'"
@@ -175,6 +185,15 @@
             </div>
           </div>
         </div>
+
+        <lyricsPanel
+          v-if="isPrepare && settings.showLyrics && !audioTrack"
+          :video-id="videoId"
+          :title="title"
+          :position="position"
+          :duration="durationSec"
+          @seek="seekToTime"
+        />
       </div>
     </section>
 
@@ -408,6 +427,7 @@ import youtubeSearch from '../components/youtubeSearch.vue'
 import { useRoute, useRouter } from 'vue-router'
 import searchCard from '../components/searchCard.vue'
 import uiIcon from '../components/uiIcon.vue'
+import lyricsPanel from '../components/lyricsPanel.vue'
 import recommendationList from '../components/recommendationList.vue'
 import virtualList from '../components/virtualList.vue'
 import { downloadData } from '../api/downloadData'
@@ -754,6 +774,17 @@ const onTick = async () => {
   }
 }
 const tickTimer = setInterval(onTick, 500)
+
+// 顯示歌詞時更頻繁地讀位置，歌詞亮起的時間比較準
+const lyricsTimer = setInterval(async () => {
+  if (!settings.showLyrics || !isPlaying.value || !playerRef.value || audioTrack.value) return
+  position.value = Number(await playerRef.value.getCurrentTime()) || position.value
+}, 250)
+
+const seekToTime = (seconds) => {
+  playerRef.value?.seekTo(seconds)
+  position.value = seconds
+}
 tickHandlers.push((seconds) => tracker.tick(seconds, durationSec.value))
 
 // 記住目前的清單、歌曲、秒數與隨機順序
@@ -1068,6 +1099,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pagehide', onPageHide)
   clearTimeout(timeOut)
   clearInterval(tickTimer)
+  clearInterval(lyricsTimer)
 })
 
 watch(
@@ -1213,6 +1245,10 @@ watch(
 
 .copy-btn:hover {
   @apply bg-white/10 text-white;
+}
+
+.copy-btn.is-on {
+  @apply text-indigo-200 border-indigo-400/30 bg-indigo-500/20;
 }
 
 .copy-btn.is-copied {

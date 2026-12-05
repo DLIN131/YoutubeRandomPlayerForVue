@@ -11,16 +11,18 @@ export const useSettingsStore = defineStore('settings', () => {
   const skipSegments = ref(true)
   // 自訂背景的透明度（0.05–1）；圖片本身存在 IndexedDB
   const backgroundOpacity = ref(0.35)
+  // 播放頁顯示歌詞
+  const showLyrics = ref(false)
 
   const cycleRepeatMode = () => {
     const order = ['all', 'one', 'off']
     repeatMode.value = order[(order.indexOf(repeatMode.value) + 1) % order.length]
   }
 
-  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, cycleRepeatMode }
+  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, cycleRepeatMode }
 }, {
   persist: {
     storage: localStorage,
-    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity']
+    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics']
   }
 })
