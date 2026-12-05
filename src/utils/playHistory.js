@@ -169,6 +169,27 @@ export const mostPlayed = (days, limit = 100) => {
   return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit)
 }
 
+// 好久沒聽：以前聽過 minPlays 次以上、但已經 gapDays 天沒播的歌。
+// 聽得越多、隔得越久的排越前面
+export const forgottenSongs = (gapDays, { minPlays = 3, limit = 200 } = {}) => {
+  const now = Date.now()
+  const gap = gapDays * 86400000
+  const list = []
+  for (const [videoId, stats] of Object.entries(history.stats)) {
+    if (stats.playCount < minPlays || !stats.lastPlayedAt) continue
+    const away = now - stats.lastPlayedAt
+    if (away < gap) continue
+    list.push({
+      videoId,
+      title: stats.title,
+      count: stats.playCount,
+      lastPlayedAt: stats.lastPlayedAt,
+      score: stats.playCount * (1 + Math.log2(away / gap))
+    })
+  }
+  return list.sort((a, b) => b.score - a.score).slice(0, limit)
+}
+
 // ---- 聰明隨機（Efraimidis–Spirakis 加權隨機，和 Flutter 版相同的權重）----
 export const shuffleWeight = (stats, now = Date.now()) => {
   if (!stats) return 1.1

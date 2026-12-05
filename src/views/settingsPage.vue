@@ -27,6 +27,34 @@
         </div>
       </section>
 
+      <!-- 相似歌曲（Last.fm） -->
+      <section class="card">
+        <h3 class="card-title">相似歌曲推薦（Last.fm）</h3>
+        <p class="text-sm text-gray-400 mb-3">
+          播放頁的 Similar 分頁會依正在播的歌，從清單裡挑相似的歌，也推薦清單外的新歌。需要一組免費的 Last.fm API key：登入 Last.fm 後到
+          <a href="https://www.last.fm/api/account/create" target="_blank" rel="noopener noreferrer" class="text-indigo-300 hover:text-indigo-200 underline underline-offset-2">建立 API 帳號</a>，
+          只要填 Application name 和描述，複製頁面上的「API key」貼到下面（不需要 Shared secret）。
+        </p>
+        <form class="flex flex-wrap gap-2" @submit.prevent="saveLastfmKey">
+          <input
+            v-model="lastfmKeyInput"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            class="flex-1 min-w-[220px] h-10 rounded-xl bg-white/5 border border-white/10 px-3 text-sm text-white font-mono placeholder:text-gray-500 placeholder:font-sans outline-none focus:border-indigo-400/60"
+            placeholder="貼上 32 碼的 API key"
+            aria-label="Last.fm API key"
+          >
+          <button type="submit" class="btn-primary" :disabled="checkingKey || !lastfmKeyInput.trim() || lastfmKeyInput.trim() === settings.lastfmApiKey">
+            {{ checkingKey ? '檢查中…' : '儲存' }}
+          </button>
+          <button v-if="settings.lastfmApiKey" type="button" class="btn-secondary" @click="clearLastfmKey">移除</button>
+        </form>
+        <p v-if="settings.lastfmApiKey" class="text-xs text-emerald-300/90 mt-2 flex items-center gap-1.5">
+          <uiIcon name="checkCircle" :size="14" /> 已設定，只存在這個瀏覽器（備份檔裡也會有）
+        </p>
+      </section>
+
       <!-- 自訂背景 -->
       <section class="card">
         <h3 class="card-title">自訂背景</h3>
@@ -131,6 +159,7 @@ import { backgroundImage, setBackgroundFromFile, removeBackground } from '../uti
 import { failedVideos, failureReason, dismissFailure } from '../utils/failedVideos'
 import { exportBackup, readBackupFile, applyBackup } from '../utils/backup'
 import { requestYoutubeToken } from '../utils/youtubeAuth'
+import { checkLastfmKey } from '../utils/similarSongs'
 
 const settings = useSettingsStore()
 const youtubeStore = useYoutubeDataStore()
@@ -139,6 +168,33 @@ const router = useRouter()
 
 const bgInput = ref(null)
 const restoreInput = ref(null)
+
+// ---- Last.fm ----
+const lastfmKeyInput = ref(settings.lastfmApiKey)
+const checkingKey = ref(false)
+const saveLastfmKey = async () => {
+  const key = lastfmKeyInput.value.trim()
+  if (!key) return
+  checkingKey.value = true
+  try {
+    if (!(await checkLastfmKey(key))) {
+      ElMessage.error('這組 API key 無效，請確認複製的是「API key」')
+      return
+    }
+    settings.lastfmApiKey = key
+    lastfmKeyInput.value = key
+    ElMessage.success('已儲存 Last.fm API key')
+  } catch (error) {
+    console.error('check lastfm key failed', error)
+    ElMessage.error('連不上 Last.fm，稍後再試')
+  } finally {
+    checkingKey.value = false
+  }
+}
+const clearLastfmKey = () => {
+  settings.lastfmApiKey = ''
+  lastfmKeyInput.value = ''
+}
 
 // ---- 背景 ----
 const onPickBackground = async (event) => {

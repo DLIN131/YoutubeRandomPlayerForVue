@@ -32,6 +32,17 @@
           {{ range.label }}
         </button>
       </template>
+      <template v-if="activeTab === 'forgotten'">
+        <span class="w-px h-5 bg-white/10 mx-1"></span>
+        <button
+          v-for="range in forgottenRanges"
+          :key="range.days"
+          :class="['tab-pill is-small', { 'is-active': forgottenGap === range.days }]"
+          @click="forgottenGap = range.days"
+        >
+          {{ range.label }}
+        </button>
+      </template>
       <template v-if="activeTab === 'recap'">
         <span class="w-px h-5 bg-white/10 mx-1"></span>
         <button
@@ -75,6 +86,22 @@
           <songRow class="flex-1 min-w-0" :video-id="song.videoId" :title="song.title" :meta="`${song.count} 次`" @play="play_(song)" @next="next_(song)" @add="add_(song)" @remove="remove_(song)" />
         </li>
       </ol>
+
+      <!-- 好久沒聽：以前常聽、最近沒播的歌 -->
+      <div v-else-if="activeTab === 'forgotten'" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-gray-400">以前聽過 3 次以上、超過{{ forgottenRangeLabel }}沒播的歌；聽越多、隔越久的排越前面。</p>
+          <button v-if="forgotten.length" class="play-all" @click="playForgotten">
+            <uiIcon name="shuffle" :size="15" /> 隨機播放 {{ Math.min(forgotten.length, PLAY_ALL_LIMIT) }} 首
+          </button>
+        </div>
+        <p v-if="forgotten.length === 0" class="text-sm text-gray-500 py-10 text-center">沒有符合的歌，換個較短的時間試試。</p>
+        <ol class="flex flex-col gap-1.5">
+          <li v-for="song in forgotten" :key="song.videoId">
+            <songRow :video-id="song.videoId" :title="song.title" :meta="`聽過 ${song.count} 次 · 上次 ${timeAgo(song.lastPlayedAt)}`" @play="play_(song)" @next="next_(song)" @add="add_(song)" @remove="remove_(song)" />
+          </li>
+        </ol>
+      </div>
 
       <!-- 聽歌回顧 -->
       <div v-else class="flex flex-col gap-6">
@@ -142,17 +169,20 @@
 
 <script setup>
 import { ref, computed, h } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
+import { ElMessageBox, ElMessage } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/message/style/css'
 import uiIcon from '../components/uiIcon.vue'
 import addToPlaylistDialog from '../components/addToPlaylistDialog.vue'
-import { history, mostPlayed, removeFromHistory, clearHistory, dateKey } from '../utils/playHistory'
+import { history, mostPlayed, forgottenSongs, removeFromHistory, clearHistory, dateKey } from '../utils/playHistory'
 import { recapPeriods, buildRecap, formatDuration } from '../utils/listeningRecap'
 import { playerBus, toPlayableItem } from '../utils/playerBus'
 
 const tabs = [
   { key: 'recent', label: '最近播放' },
   { key: 'top', label: '最常聽' },
+  { key: 'forgotten', label: '好久沒聽' },
   { key: 'recap', label: '回顧' }
 ]
 const topRanges = [
@@ -160,13 +190,21 @@ const topRanges = [
   { label: '近 30 天', days: 30 },
   { label: '全部', days: null }
 ]
+const forgottenRanges = [
+  { label: '1 個月', days: 30 },
+  { label: '3 個月', days: 90 },
+  { label: '半年', days: 180 }
+]
+const PLAY_ALL_LIMIT = 50
 const weekdayNames = ['週一', '週二', '週三', '週四', '週五', '週六', '週日']
 
 const activeTab = ref('recent')
 const topRange = ref(30)
 const recapPeriod = ref('week')
 const recentLimit = ref(200)
+const forgottenGap = ref(30)
 const addDialog = ref(null)
+const router = useRouter()
 
 // 一首歌的列：縮圖、標題、說明與操作按鈕
 const songRow = (props, { emit, attrs }) => h('div', { class: ['song-row', attrs.class] }, [
@@ -216,6 +254,16 @@ const recentGroups = computed(() => {
 
 const topSongs = computed(() => mostPlayed(topRange.value))
 
+const forgotten = computed(() => forgottenSongs(forgottenGap.value))
+const forgottenRangeLabel = computed(() => forgottenRanges.find((range) => range.days === forgottenGap.value)?.label || '')
+
+const timeAgo = (at) => {
+  const days = Math.floor((Date.now() - at) / 86400000)
+  if (days < 60) return `${days} 天前`
+  if (days < 730) return `${Math.floor(days / 30)} 個月前`
+  return `${Math.floor(days / 365)} 年前`
+}
+
 const recap = computed(() => buildRecap(recapPeriod.value))
 const recapCards = computed(() => [
   { label: '聽歌時間', value: formatDuration(recap.value.totalSeconds) },
@@ -235,6 +283,19 @@ const play_ = (song) => playerBus.play(itemOf(song))
 const next_ = (song) => playerBus.playNext(itemOf(song))
 const add_ = (song) => addDialog.value?.open(itemOf(song))
 const remove_ = (song) => removeFromHistory(song.videoId)
+
+// 隨機挑最多 50 首：第一首馬上播，其餘排進「下一首播放」
+const playForgotten = () => {
+  const list = [...forgotten.value]
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[list[i], list[j]] = [list[j], list[i]]
+  }
+  const items = list.slice(0, PLAY_ALL_LIMIT).map(itemOf)
+  playerBus.playAll(items)
+  ElMessage.success(items.length > 1 ? `開始播放，另外 ${items.length - 1} 首排在「下一首播放」` : '開始播放')
+  router.push('/player')
+}
 
 const confirmClear = async () => {
   try {
@@ -297,6 +358,10 @@ const confirmClear = async () => {
   :deep(.song-row:focus-within .row-actions) {
     opacity: 1;
   }
+}
+
+.play-all {
+  @apply h-9 px-4 rounded-lg inline-flex items-center gap-2 text-sm font-semibold bg-indigo-500 text-white hover:bg-indigo-400 transition-colors duration-150;
 }
 
 .stat-card {

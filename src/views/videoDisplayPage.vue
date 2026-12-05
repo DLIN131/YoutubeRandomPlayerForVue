@@ -388,7 +388,15 @@
         </template>
 
         <template v-else-if="activeTab === 'discovery'">
-          <recommendationList :currentTitle="title" @loadVideo="loadVideo" />
+          <similarSongs
+            :title="audioTrack ? '' : title"
+            :video-id="videoId"
+            :songs="snippetData"
+            :active="activeTab === 'discovery'"
+            @playSong="playSongFromList"
+            @playVideo="(item) => loadVideo(item, -1)"
+            @playNext="playNext"
+          />
         </template>
 
         <!-- 第一次打開才載入，之後切換分頁保留搜尋結果 -->
@@ -474,7 +482,7 @@ import lyricsPanel from '../components/lyricsPanel.vue'
 import { segmentsFor, segmentLabel } from '../utils/sponsorBlock'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import recommendationList from '../components/recommendationList.vue'
+import similarSongs from '../components/similarSongs.vue'
 import virtualList from '../components/virtualList.vue'
 import { downloadData } from '../api/downloadData'
 import { requestYoutubeToken } from '../utils/youtubeAuth'
@@ -516,6 +524,12 @@ const removeUpNext = (index) => {
 
 const clearUpNext = () => {
   upNext.value = []
+}
+
+// 相似歌曲分頁點了目前清單裡的歌：照清單位置播，之後接著往下
+const playSongFromList = (song) => {
+  const index = snippetData.value.indexOf(song)
+  loadVideo(song, index)
 }
 
 const playFromUpNext = (index) => {
@@ -601,7 +615,7 @@ const openGenres = () => {
 
 const panelTabs = [
   { key: 'queue', label: 'List' },
-  { key: 'discovery', label: 'Discovery' },
+  { key: 'discovery', label: 'Similar' },
   { key: 'genres', label: 'Genres' },
   { key: 'search', label: 'Search' }
 ]
@@ -1268,6 +1282,12 @@ onMounted(() => {
   registerPlayer({
     play: playFromAnywhere,
     playNext,
+    // 一次播一批（好久沒聽）：第一首馬上播，其餘排在「下一首播放」最前面，播完接回清單
+    playAll: (items) => {
+      if (!items.length) return
+      upNext.value = [...items.slice(1), ...upNext.value]
+      loadVideo(items[0], -1)
+    },
     // 混合播放：從頭重新隨機
     shuffleAll: () => {
       clickIndex.value = -1

@@ -99,7 +99,6 @@ export const useYoutubeDataStore = defineStore('data', () => {
   const currentPlaylistId = ref('')
   const currentListName = ref('')
   const myPlaylistData = ref([])
-  const recommendedVideos = ref([])
   // YouTube 搜尋分頁：搜尋結果，以及沒有搜尋時顯示的日本熱門音樂
   const searchResults = ref([])
   const popularVideos = ref([])
@@ -395,37 +394,6 @@ export const useYoutubeDataStore = defineStore('data', () => {
     myPlaylistData.value = playlistBuffer
   }
 
-  const getRecommendations = async (title) => {
-    // Clean title: remove common suffixes like (Official Video), [MV], etc.
-    const cleanTitle = title
-      .replace(/\(Official.*?\)/gi, '')
-      .replace(/\[MV\]/gi, '')
-      .replace(/【.*?】/g, '')
-      .replace(/Official Video/gi, '')
-      .trim()
-
-    try {
-      const res = await searchYoutube(cleanTitle)
-      recommendedVideos.value = res.data.items.map((item) => ({
-        id: item.id.videoId,
-        snippet: {
-          title: item.snippet.title,
-          thumbnails: {
-            medium: {
-              url: item.snippet.thumbnails.medium.url
-            }
-          },
-          resourceId: {
-            videoId: item.id.videoId
-          }
-        }
-      }))
-    } catch (error) {
-      console.error('Fetch recommendations failed', error)
-      recommendedVideos.value = []
-    }
-  }
-
   // search API 回傳的標題是 HTML 跳脫過的（&quot;、&amp;…），轉回一般文字
   const decodeHtml = (text = '') => {
     const el = document.createElement('textarea')
@@ -642,8 +610,6 @@ export const useYoutubeDataStore = defineStore('data', () => {
     totalCount,
     getCompleteData,
     deleteItem,
-    recommendedVideos,
-    getRecommendations,
     searchResults,
     popularVideos,
     searchVideos,

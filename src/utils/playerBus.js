@@ -10,6 +10,8 @@ export const playerBus = {
   play: (item) => handlers.play?.(item),
   // 排進「下一首播放」
   playNext: (item) => handlers.playNext?.(item),
+  // 播第一首，其餘排進「下一首播放」（好久沒聽一次播一批用）
+  playAll: (items) => handlers.playAll?.(items),
   // 把目前清單整個重新隨機後從第一首開始（混合播放用）
   shuffleAll: () => handlers.shuffleAll?.()
 }

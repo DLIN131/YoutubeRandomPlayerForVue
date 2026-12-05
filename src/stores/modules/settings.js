@@ -13,16 +13,18 @@ export const useSettingsStore = defineStore('settings', () => {
   const backgroundOpacity = ref(0.35)
   // 播放頁顯示歌詞
   const showLyrics = ref(false)
+  // Last.fm API key（相似歌曲推薦用），只存在這個瀏覽器
+  const lastfmApiKey = ref('')
 
   const cycleRepeatMode = () => {
     const order = ['all', 'one', 'off']
     repeatMode.value = order[(order.indexOf(repeatMode.value) + 1) % order.length]
   }
 
-  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, cycleRepeatMode }
+  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, lastfmApiKey, cycleRepeatMode }
 }, {
   persist: {
     storage: localStorage,
-    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics']
+    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics', 'lastfmApiKey']
   }
 })
