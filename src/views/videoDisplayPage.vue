@@ -128,6 +128,16 @@
                   <uiIcon name="shuffle" :size="16" /> <span>Shuffle</span>
                 </button>
               </div>
+              <!-- 聰明隨機：依播放記錄加權 -->
+              <button
+                :class="['chip-btn !w-9 !px-0 justify-center', { 'is-on': settings.smartShuffle }]"
+                :title="settings.smartShuffle ? 'Smart shuffle on: recently played songs come later, often-skipped songs less often' : 'Smart shuffle off'"
+                :aria-label="settings.smartShuffle ? 'Turn smart shuffle off' : 'Turn smart shuffle on'"
+                :aria-pressed="settings.smartShuffle"
+                @click="toggleSmartShuffle"
+              >
+                <uiIcon name="sparkles" :size="16" />
+              </button>
               <!-- 循環模式：清單循環 → 單曲循環 → 不循環 -->
               <button
                 :class="['chip-btn !w-9 !px-0 justify-center', { 'is-on': settings.repeatMode !== 'off' }]"
@@ -389,6 +399,7 @@
 import { useYoutubeDataStore, usePlaylistStore, useUserStore, useSettingsStore } from '../stores'
 import { registerPlayer } from '../utils/playerBus'
 import { loadSession, saveSession } from '../utils/playbackSession'
+import { tracker, smartShuffle } from '../utils/playHistory'
 import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import audioPlayer from '../components/audioPlayer.vue'
@@ -598,8 +609,13 @@ const playExploreTracks = (tracks, index) => {
   loadVideo(tracks[index], -1)
 }
 
+// 這次換歌是不是自動的（播完、無法播放）；手動換歌才可能記為「跳過」
+let nextChangeIsAuto = false
+
 const loadVideo = async (item, index) => {
   if (!item) return
+  tracker.end(!nextChangeIsAuto)
+  nextChangeIsAuto = false
   const isAudio = item.source === 'audius'
   if (!isAudio) exploreQueue.value = []
   audioTrack.value = isAudio ? item : null
@@ -612,6 +628,7 @@ const loadVideo = async (item, index) => {
   title.value = isAudio && item.artist ? `${item.snippet.title} — ${item.artist}` : item.snippet.title
   isPrepare.value = true
   videoId.value = item.snippet.resourceId.videoId
+  tracker.start(isAudio ? null : videoId.value, item.snippet.title)
 
   if (index !== -1) {
     changeIsPlayingItemBg(index)
@@ -653,6 +670,7 @@ const stepExplore = (step) => {
 // 下一首：先播「接下來播放」，再回到清單。auto 表示是歌曲播完自動換的，
 // 「不循環」模式下播完清單最後一首就停；按下一首按鈕則一律往下。
 const advance = (auto) => {
+  nextChangeIsAuto = auto
   if (upNext.value.length > 0) {
     const [item, ...rest] = upNext.value
     upNext.value = rest
@@ -675,6 +693,7 @@ const changeToNext = () => advance(false)
 // 歌曲播完：單曲循環就從頭再播，否則換下一首
 const onEnded = () => {
   if (settings.repeatMode === 'one') {
+    tracker.restart()
     playerRef.value?.seekTo(0)
     playerRef.value?.play()
     return
@@ -735,6 +754,7 @@ const onTick = async () => {
   }
 }
 const tickTimer = setInterval(onTick, 500)
+tickHandlers.push((seconds) => tracker.tick(seconds, durationSec.value))
 
 // 記住目前的清單、歌曲、秒數與隨機順序
 const persistSession = () => {
@@ -793,12 +813,25 @@ const toggleMute = () => {
   handleVolumeChange()
 }
 
+// 聰明隨機開著時依播放記錄加權，否則一般隨機
 const shuffleInPlace = (arr) => {
+  if (settings.smartShuffle) return smartShuffle(arr, (song) => song.snippet.resourceId.videoId)
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[arr[i], arr[j]] = [arr[j], arr[i]]
   }
   return arr
+}
+
+// 切換聰明隨機；正在隨機播放就把接下來的歌重新排
+const toggleSmartShuffle = () => {
+  settings.smartShuffle = !settings.smartShuffle
+  ElMessage.info(settings.smartShuffle ? '聰明隨機：已開啟' : '聰明隨機：已關閉')
+  if (!isShuffled.value || clickIndex.value < 0) return
+  const done = snippetData.value.slice(0, clickIndex.value + 1)
+  const rest = shuffleInPlace(snippetData.value.slice(clickIndex.value + 1))
+  snippetData.value = [...done, ...rest]
+  relinkPlaying(snippetData.value[clickIndex.value].id)
 }
 
 // 隨機播放：正在播清單裡的歌時，這首留在第一個繼續播，其餘打亂；還沒播就打亂後從第一首開始

@@ -23,6 +23,10 @@ const router = createRouter({
           component: () => import('../views/vtuberSongsPage.vue')
         }, // VTuber songs page
         {
+          path: 'history',
+          component: () => import('../views/historyPage.vue')
+        }, // play history, most played and listening recap
+        {
           // 播放頁由 homePage 常駐顯示（切頁不中斷音樂），這裡只佔路徑
           path: 'player',
           component: { render: () => null }

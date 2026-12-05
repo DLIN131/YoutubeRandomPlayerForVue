@@ -12,9 +12,9 @@ export const playerBus = {
   playNext: (item) => handlers.playNext?.(item)
 }
 
-// 把只有 videoId 和標題的資料轉成清單項目格式
+// 把只有 videoId 和標題的資料轉成清單項目格式（id 用 videoId，加入 YouTube 清單時要用）
 export const toPlayableItem = ({ videoId, title, thumbnail, id }) => ({
-  id: id || `video-${videoId}`,
+  id: id || videoId,
   snippet: {
     title,
     resourceId: { videoId },
