@@ -1,0 +1,23 @@
+// 播放頁一直掛著（homePage 裡），其他頁（播放記錄、動畫 OP/ED…）透過這裡請它播歌。
+// 播放頁掛載時用 registerPlayer 註冊實際的處理函式。
+
+const handlers = {}
+
+export const registerPlayer = (next) => Object.assign(handlers, next)
+
+export const playerBus = {
+  // 立刻播放；item 是清單項目格式 { id, snippet: { title, resourceId: { videoId }, thumbnails } }
+  play: (item) => handlers.play?.(item),
+  // 排進「下一首播放」
+  playNext: (item) => handlers.playNext?.(item)
+}
+
+// 把只有 videoId 和標題的資料轉成清單項目格式
+export const toPlayableItem = ({ videoId, title, thumbnail, id }) => ({
+  id: id || `video-${videoId}`,
+  snippet: {
+    title,
+    resourceId: { videoId },
+    thumbnails: { medium: { url: thumbnail || `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` } }
+  }
+})

@@ -83,6 +83,7 @@ const seekTo = (seconds) => {
   if (audioRef.value) audioRef.value.currentTime = Math.max(0, seconds)
 }
 const getCurrentTime = () => audioRef.value?.currentTime ?? 0
+const getDuration = () => duration.value || 0
 const setVolume = (volume) => {
   if (audioRef.value) audioRef.value.volume = Math.min(1, Math.max(0, volume / 100))
 }
@@ -95,5 +96,5 @@ const onPlaying = () => {
 onMounted(() => setVolume(props.initialVolume))
 onBeforeUnmount(() => releasePlayback(pause))
 
-defineExpose({ play, pause, seekTo, getCurrentTime, getVolume, setVolume })
+defineExpose({ play, pause, seekTo, getCurrentTime, getDuration, getVolume, setVolume })
 </script>

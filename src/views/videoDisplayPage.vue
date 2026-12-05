@@ -20,8 +20,10 @@
             :vid="videoId"
             :title="title"
             :id="id"
+            :start="startAt"
             ref="playerRef"
             @changeState="getPlayerState"
+            @error="onPlayerError"
           />
           <!-- 載入中 -->
           <div v-else-if="useYoutubeData.isFetching" class="empty-stage">
@@ -103,6 +105,7 @@
 
             <!-- 播放順序、在清單裡找歌 -->
             <div class="w-full flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
               <div class="mode-toggle" role="radiogroup" aria-label="Play order">
                 <button
                   role="radio"
@@ -124,6 +127,16 @@
                 >
                   <uiIcon name="shuffle" :size="16" /> <span>Shuffle</span>
                 </button>
+              </div>
+              <!-- 循環模式：清單循環 → 單曲循環 → 不循環 -->
+              <button
+                :class="['chip-btn !w-9 !px-0 justify-center', { 'is-on': settings.repeatMode !== 'off' }]"
+                :title="repeatLabel"
+                :aria-label="repeatLabel"
+                @click="cycleRepeat"
+              >
+                <uiIcon :name="repeatIcon" :size="16" />
+              </button>
               </div>
               <button class="chip-btn" :disabled="snippetData.length === 0" title="Find a song in this playlist" @click="showSearching(true)">
                 <uiIcon name="search" :size="16" /> <span>Find in list</span>
@@ -205,10 +218,31 @@
             <p class="text-sm font-semibold text-gray-300">This list is empty</p>
             <p class="text-xs text-gray-500">Load a playlist to see its songs here.</p>
           </div>
+          <!-- 接下來播放：插隊的歌，播完接回清單原本的位置 -->
+          <div v-if="upNext.length > 0" class="up-next shrink-0 mb-3">
+            <div class="flex items-center justify-between px-1 mb-2">
+              <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-300">
+                Up next <span class="text-gray-500 tabular-nums">· {{ upNext.length }}</span>
+              </p>
+              <button class="text-[11px] font-semibold text-gray-400 hover:text-white" @click="clearUpNext">Clear</button>
+            </div>
+            <ol class="up-next-list">
+              <li v-for="(item, index) in upNext" :key="`${item.id}-${index}`" class="up-next-item">
+                <button class="flex items-center gap-2 min-w-0 flex-1 text-left" :title="`Play ${item.snippet.title} now`" @click="playFromUpNext(index)">
+                  <span class="w-5 text-[11px] text-gray-500 tabular-nums text-right shrink-0">{{ index + 1 }}</span>
+                  <img :src="item.snippet.thumbnails.medium.url" alt="" class="w-12 h-7 rounded object-cover shrink-0 bg-white/5">
+                  <span class="text-xs font-semibold text-gray-100 truncate">{{ item.snippet.title }}</span>
+                </button>
+                <button class="mini-icon" :disabled="index === 0" aria-label="Move up" @click="moveUpNext(index, -1)"><uiIcon name="arrowUp" :size="14" /></button>
+                <button class="mini-icon" :disabled="index === upNext.length - 1" aria-label="Move down" @click="moveUpNext(index, 1)"><uiIcon name="arrowDown" :size="14" /></button>
+                <button class="mini-icon hover:!text-red-300" aria-label="Remove from up next" @click="removeUpNext(index)"><uiIcon name="x" :size="14" /></button>
+              </li>
+            </ol>
+          </div>
           <virtualList
-            v-else
+            v-if="snippetData.length > 0"
             ref="scrollRef"
-            class="flex-1"
+            class="flex-1 min-h-0"
             container-class="virtual-list flex-1 -mx-2 px-2"
             max-height="calc(100vh - 150px)"
             :items="snippetData"
@@ -245,10 +279,21 @@
                     <p :class="['text-[13px] font-semibold leading-snug line-clamp-2', clickIndex === index ? 'text-indigo-200' : 'text-gray-100']">
                       {{ item.snippet.title }}
                     </p>
-                    <p class="text-[11px] text-gray-500 mt-1 tabular-nums">#{{ index + 1 }}</p>
+                    <p class="text-[11px] text-gray-500 mt-1 tabular-nums">
+                      #{{ index + 1 }}
+                      <span v-if="upNextIds.has(item.id)" class="ml-1.5 px-1.5 py-px rounded bg-indigo-500/20 text-indigo-200 font-semibold">Up next</span>
+                    </p>
                   </div>
 
-                  <div class="item-actions flex flex-col justify-center gap-1.5">
+                  <div class="item-actions grid grid-cols-2 content-center gap-1.5">
+                    <button
+                      @click.stop="playNext(item)"
+                      class="item-action"
+                      :aria-label="`Play ${item.snippet.title} next`"
+                      title="Play next"
+                    >
+                      <uiIcon name="playNext" :size="14" />
+                    </button>
                     <button
                       @click.stop="download(item, index)"
                       :class="['item-action', isDownloading[index] ? 'is-busy' : '']"
@@ -341,7 +386,9 @@
 </template>
 
 <script setup>
-import { useYoutubeDataStore, usePlaylistStore, useUserStore } from '../stores'
+import { useYoutubeDataStore, usePlaylistStore, useUserStore, useSettingsStore } from '../stores'
+import { registerPlayer } from '../utils/playerBus'
+import { loadSession, saveSession } from '../utils/playbackSession'
 import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import audioPlayer from '../components/audioPlayer.vue'
@@ -369,6 +416,50 @@ const emit = defineEmits(['miniPlayerChange'])
 const useYoutubeData = useYoutubeDataStore()
 const usePlaylist = usePlaylistStore()
 const userStore = useUserStore()
+const settings = useSettingsStore()
+
+// 接下來播放（插隊）：播完目前這首先播這些，播完再接回清單原本的位置
+const upNext = ref([])
+const upNextIds = computed(() => new Set(upNext.value.map((item) => item.id)))
+
+const playNext = (item) => {
+  upNext.value = [...upNext.value, item]
+  ElMessage.success(`下一首播放：${item.snippet.title}`)
+}
+
+const moveUpNext = (index, step) => {
+  const list = [...upNext.value]
+  const [item] = list.splice(index, 1)
+  list.splice(index + step, 0, item)
+  upNext.value = list
+}
+
+const removeUpNext = (index) => {
+  upNext.value = upNext.value.filter((_, i) => i !== index)
+}
+
+const clearUpNext = () => {
+  upNext.value = []
+}
+
+const playFromUpNext = (index) => {
+  const item = upNext.value[index]
+  removeUpNext(index)
+  loadVideo(item, -1)
+}
+
+// 循環模式
+const repeatIcon = computed(() => ({ all: 'repeat', one: 'repeatOne', off: 'repeatOff' })[settings.repeatMode])
+const repeatLabel = computed(() => ({
+  all: 'Repeat playlist',
+  one: 'Repeat this song',
+  off: 'No repeat (stop after the last song)'
+})[settings.repeatMode])
+const cycleRepeat = () => settings.cycleRepeatMode()
+
+// 重開網頁時從上次的秒數開始；只用在接下來這次載入
+const startAt = ref(0)
+let pendingStart = 0
 
 const snippetData = ref([])
 const volumeRange = ref(0)
@@ -512,6 +603,11 @@ const loadVideo = async (item, index) => {
   const isAudio = item.source === 'audius'
   if (!isAudio) exploreQueue.value = []
   audioTrack.value = isAudio ? item : null
+  startAt.value = pendingStart
+  pendingStart = 0
+  position.value = startAt.value
+  durationSec.value = 0
+  currentItem.value = item
   id.value = index
   title.value = isAudio && item.artist ? `${item.snippet.title} — ${item.artist}` : item.snippet.title
   isPrepare.value = true
@@ -530,6 +626,7 @@ const loadVideo = async (item, index) => {
     // Leave next/prev as they are or reset them?
     // Usually better to leave them so 'Next' still plays from the original queue if user wants.
   }
+  persistSession()
 }
 
 const changeIsPlayingItemBg = (newIndex) => {
@@ -553,10 +650,42 @@ const stepExplore = (step) => {
   loadVideo(exploreQueue.value[exploreIndex.value], -1)
 }
 
-const changeToNext = () => {
+// 下一首：先播「接下來播放」，再回到清單。auto 表示是歌曲播完自動換的，
+// 「不循環」模式下播完清單最後一首就停；按下一首按鈕則一律往下。
+const advance = (auto) => {
+  if (upNext.value.length > 0) {
+    const [item, ...rest] = upNext.value
+    upNext.value = rest
+    loadVideo(item, -1)
+    return
+  }
   if (audioTrack.value && exploreQueue.value.length > 0) return stepExplore(1)
-  const nextIdx = next.value.nextIndex > snippetData.value.length - 1 ? 0 : next.value.nextIndex
+  const atEnd = next.value.nextIndex > snippetData.value.length - 1
+  if (auto && atEnd && settings.repeatMode === 'off') {
+    isPlaying.value = false
+    ElMessage.info('已播完清單')
+    return
+  }
+  const nextIdx = atEnd ? 0 : next.value.nextIndex
   loadVideo(snippetData.value[nextIdx], nextIdx)
+}
+
+const changeToNext = () => advance(false)
+
+// 歌曲播完：單曲循環就從頭再播，否則換下一首
+const onEnded = () => {
+  if (settings.repeatMode === 'one') {
+    playerRef.value?.seekTo(0)
+    playerRef.value?.play()
+    return
+  }
+  advance(true)
+}
+
+// 影片無法播放（已刪除、私人、禁止嵌入）：直接跳下一首，單曲循環也跳過
+const onPlayerError = () => {
+  clearTimeout(timeOut)
+  advance(true)
 }
 
 const changeToPrev = () => {
@@ -571,19 +700,58 @@ const getPlayerState = (state) => {
   lastVolume.value = volumeRange.value
   clearTimeout(timeOut)
   if (state.data === 0) {
-    changeToNext()
+    onEnded()
   } else if (state.data === 1) {
     isPlaying.value = true
   } else if (state.data === 2) {
     isPlaying.value = false
+    persistSession()
   } else {
     timeOut = setTimeout(() => {
       if (state.data === -1) {
-        changeToNext()
+        advance(true)
       }
     }, 2000)
   }
 }
+
+// 每 0.5 秒讀一次播放位置；播放記錄、歌詞、跳過片段、睡眠定時都靠它
+const position = ref(0)
+const durationSec = ref(0)
+const currentItem = ref(null)
+const tickHandlers = []
+let lastSessionSave = 0
+let tickBusy = false
+const onTick = async () => {
+  if (tickBusy || !isPlaying.value || !playerRef.value) return
+  tickBusy = true
+  try {
+    position.value = Number(await playerRef.value.getCurrentTime()) || 0
+    durationSec.value = Number(await playerRef.value.getDuration?.()) || durationSec.value
+    for (const handler of tickHandlers) handler(0.5)
+    if (Date.now() - lastSessionSave > 10000) persistSession()
+  } finally {
+    tickBusy = false
+  }
+}
+const tickTimer = setInterval(onTick, 500)
+
+// 記住目前的清單、歌曲、秒數與隨機順序
+const persistSession = () => {
+  lastSessionSave = Date.now()
+  const item = currentItem.value
+  if (!item || audioTrack.value) return
+  saveSession({
+    playlistId: queuePlaylistId.value,
+    itemId: item.id,
+    videoId: item.snippet.resourceId.videoId,
+    position: Math.floor(position.value),
+    shuffled: isShuffled.value,
+    order: isShuffled.value ? snippetData.value.map((song) => song.id) : null
+  })
+}
+
+const onPageHide = () => persistSession()
 
 const pauseVideo = () => {
   playerRef.value?.pause()
@@ -748,14 +916,37 @@ const handleGlobalKeyDown = (e) => {
 
 const getQueueItemKey = (item, index) => item?.id ?? `${item?.snippet?.resourceId?.videoId ?? 'video'}-${index}`
 
+// 重開網頁：接續上次的歌、秒數與隨機順序；沒有記錄就從 latestIndex 開始
 const resumeLatest = () => {
-  snippetData.value = [...useYoutubeData.snippetData]
+  const songs = [...useYoutubeData.snippetData]
   queuePlaylistId.value = useYoutubeData.currentPlaylistId
   isShuffled.value = false
-  const latestIdx = Math.min(useYoutubeData.latestIndex || 0, snippetData.value.length - 1)
-  if (snippetData.value.length > 0) {
-    loadVideo(snippetData.value[latestIdx], latestIdx)
+  const session = loadSession()
+  const sameList = session && session.playlistId === queuePlaylistId.value
+
+  if (sameList && session.shuffled && Array.isArray(session.order)) {
+    // 照上次的隨機順序排；之後才加進清單的歌放到最後
+    const byId = new Map(songs.map((song) => [song.id, song]))
+    const ordered = session.order.map((songId) => byId.get(songId)).filter(Boolean)
+    const orderedIds = new Set(ordered.map((song) => song.id))
+    snippetData.value = [...ordered, ...songs.filter((song) => !orderedIds.has(song.id))]
+    isShuffled.value = true
+  } else {
+    snippetData.value = songs
   }
+  if (snippetData.value.length === 0) return
+
+  let index = -1
+  if (sameList) {
+    index = snippetData.value.findIndex((song) => song.id === session.itemId)
+    if (index === -1) index = snippetData.value.findIndex((song) => song.snippet.resourceId.videoId === session.videoId)
+  }
+  if (index === -1) {
+    index = Math.min(useYoutubeData.latestIndex || 0, snippetData.value.length - 1)
+  } else {
+    pendingStart = Math.max(0, (session.position || 0) - 2)
+  }
+  loadVideo(snippetData.value[index], index)
 }
 
 // 換成另一個清單：維持原本的行為，不自動播放，下一首從第一首開始
@@ -819,8 +1010,17 @@ const handleSync = ({ playlistId, mode, added }) => {
 
 watch(() => route.query.q, openSearchFromRoute)
 
+// 其他頁（播放記錄等）透過 playerBus 請播放頁播歌；在目前清單裡的歌接著清單播
+const playFromAnywhere = (item) => {
+  const index = snippetData.value.findIndex((song) => song.id === item.id ||
+    song.snippet.resourceId.videoId === item.snippet.resourceId.videoId)
+  loadVideo(index === -1 ? item : snippetData.value[index], index)
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeyDown)
+  window.addEventListener('pagehide', onPageHide)
+  registerPlayer({ play: playFromAnywhere, playNext })
   openSearchFromRoute()
   if (useYoutubeData.snippetData.length > 0) {
     resumeLatest()
@@ -832,7 +1032,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeyDown)
+  window.removeEventListener('pagehide', onPageHide)
   clearTimeout(timeOut)
+  clearInterval(tickTimer)
 })
 
 watch(
@@ -941,6 +1143,35 @@ watch(
 
 .chip-btn:disabled {
   @apply opacity-40 cursor-not-allowed;
+}
+
+.chip-btn.is-on {
+  @apply text-indigo-200 border-indigo-400/30 bg-indigo-500/20;
+}
+
+/* 接下來播放 */
+.up-next {
+  @apply p-2 rounded-xl bg-indigo-500/[0.07] border border-indigo-400/20;
+}
+
+.up-next-list {
+  @apply flex flex-col gap-1 max-h-48 overflow-y-auto;
+}
+
+.up-next-item {
+  @apply flex items-center gap-1 pr-1 rounded-lg hover:bg-white/5 transition-colors duration-150;
+}
+
+.mini-icon {
+  @apply w-7 h-7 shrink-0 rounded-md flex items-center justify-center text-gray-400 transition-colors duration-150;
+}
+
+.mini-icon:not(:disabled):hover {
+  @apply bg-white/10 text-white;
+}
+
+.mini-icon:disabled {
+  @apply opacity-30 cursor-not-allowed;
 }
 
 .copy-btn {

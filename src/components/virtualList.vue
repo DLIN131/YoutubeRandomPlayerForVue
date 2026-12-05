@@ -1,19 +1,35 @@
 <template>
-  <div
-    ref="containerRef"
-    :class="containerClass"
-    :style="containerStyle"
-    @scroll="handleScroll"
-  >
-    <slot v-if="!items.length" name="empty" />
-    <div v-else :style="{ height: `${totalHeight}px`, position: 'relative' }">
-      <div
-        v-for="item in visibleItems"
-        :key="getItemKey(item.item, item.index)"
-        :style="getItemStyle(item.index)"
-      >
-        <slot :item="item.item" :index="item.index" />
+  <div class="relative flex flex-col min-h-0">
+    <div
+      ref="containerRef"
+      :class="containerClass"
+      :style="containerStyle"
+      @scroll="handleScroll"
+    >
+      <slot v-if="!items.length" name="empty" />
+      <div v-else :style="{ height: `${totalHeight}px`, position: 'relative' }">
+        <div
+          v-for="item in visibleItems"
+          :key="getItemKey(item.item, item.index)"
+          :style="getItemStyle(item.index)"
+        >
+          <slot :item="item.item" :index="item.index" />
+        </div>
       </div>
+    </div>
+
+    <!-- 回到頂端／跳到底端：離邊緣夠遠才出現 -->
+    <div class="edge-buttons" aria-label="Scroll list">
+      <transition name="edge">
+        <button v-if="showToTop" class="edge-btn" aria-label="Back to top" title="Back to top" @click="scrollToEdge('top')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 11-5-5-5 5" /><path d="m17 18-5-5-5 5" /></svg>
+        </button>
+      </transition>
+      <transition name="edge">
+        <button v-if="showToBottom" class="edge-btn" aria-label="Jump to bottom" title="Jump to bottom" @click="scrollToEdge('bottom')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6 5 5 5-5" /><path d="m7 13 5 5 5-5" /></svg>
+        </button>
+      </transition>
     </div>
   </div>
 </template>
@@ -116,6 +132,24 @@ const scrollToIndex = async (index, align = 'center') => {
   scrollTop.value = containerRef.value.scrollTop
 }
 
+// 離頂端／底端超過兩個畫面高才顯示按鈕
+const edgeDistance = computed(() => Math.max(viewportHeight.value * 2, 600))
+const showToTop = computed(() => scrollTop.value > edgeDistance.value)
+const showToBottom = computed(() =>
+  totalHeight.value - scrollTop.value - viewportHeight.value > edgeDistance.value)
+
+// 長清單先跳到離目標一個畫面的地方，再平滑捲過去
+const scrollToEdge = (edge) => {
+  const el = containerRef.value
+  if (!el) return
+  const target = edge === 'top' ? 0 : el.scrollHeight - el.clientHeight
+  if (Math.abs(el.scrollTop - target) > el.clientHeight * 2) {
+    el.scrollTop = edge === 'top' ? el.clientHeight : target - el.clientHeight
+  }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollTo({ top: target, behavior: reduceMotion ? 'auto' : 'smooth' })
+}
+
 watch([startIndex, endIndex], ([start, end]) => {
   emit('rangeChange', { start, end })
 }, { immediate: true })
@@ -134,3 +168,46 @@ defineExpose({
   containerRef
 })
 </script>
+
+<style scoped>
+.edge-buttons {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.edge-btn {
+  pointer-events: auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e0e7ff;
+  background: rgba(30, 27, 75, 0.9);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  transition: background-color 0.15s ease;
+}
+
+.edge-btn:hover {
+  background: rgba(79, 70, 229, 0.95);
+}
+
+.edge-enter-active,
+.edge-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.edge-enter-from,
+.edge-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+</style>
