@@ -49,6 +49,16 @@
           >
           <span class="absolute left-3.5 inset-y-0 flex items-center text-gray-400 pointer-events-none"><el-icon><Search /></el-icon></span>
         </div>
+
+        <!-- 邊聽邊選歌：已選的歌一次加入 YouTube 播放清單 -->
+        <button
+          v-if="picks.length"
+          class="h-10 px-4 rounded-xl bg-emerald-500/[0.15] border border-emerald-400/30 text-sm font-semibold text-emerald-200 hover:bg-emerald-500/25 inline-flex items-center gap-2"
+          @click="picksDialog.open()"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>
+          已選 {{ picks.length }} 首
+        </button>
       </div>
     </div>
 
@@ -101,7 +111,7 @@
                 @click="searchOnYoutube(theme)"
                 :class="[
                   'group flex items-baseline gap-2 text-left px-2 py-1.5 rounded-lg transition-all',
-                  activeThemeId === theme.id ? 'bg-indigo-500/15' : 'hover:bg-indigo-500/10'
+                  activeThemeId === theme.id ? 'bg-indigo-500/[0.15]' : 'hover:bg-indigo-500/10'
                 ]"
                 :title="`Search YouTube: ${theme.query}`"
               >
@@ -116,6 +126,7 @@
                 <span class="min-w-0 flex-1">
                   <span class="text-xs font-semibold text-gray-200 group-hover:text-indigo-300">{{ theme.title }}</span>
                   <span v-if="theme.artists" class="text-[11px] text-gray-500"> — {{ theme.artists }}</span>
+                  <span v-if="pickedThemeIds.has(theme.id)" class="ml-1.5 px-1.5 py-px rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">已選</span>
                 </span>
                 <el-icon class="shrink-0 self-center text-gray-600 group-hover:text-indigo-400"><Search /></el-icon>
               </button>
@@ -153,20 +164,35 @@
           </div>
         </div>
 
-        <p v-if="playingTitle" class="hidden lg:block px-1 text-sm font-bold text-gray-100 line-clamp-2 shrink-0">
-          {{ playingTitle }}
-        </p>
+        <div v-if="playingTitle" class="hidden lg:flex items-start gap-2 px-1 shrink-0">
+          <p class="flex-1 min-w-0 text-sm font-bold text-gray-100 line-clamp-2 select-text">{{ playingTitle }}</p>
+          <button
+            :class="[
+              'shrink-0 h-8 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold transition-colors',
+              pickedIds.has(playingVideoId) ? 'bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30' : 'bg-white/5 text-gray-300 hover:bg-indigo-500 hover:text-white'
+            ]"
+            :aria-pressed="pickedIds.has(playingVideoId)"
+            @click="pickPlaying"
+          >
+            {{ pickedIds.has(playingVideoId) ? '✓ 已選' : '＋ 選取' }}
+          </button>
+        </div>
 
         <div class="h-56 lg:h-auto lg:flex-1 min-h-0">
           <youtubeSearch
             ref="searchRef"
             max-height=""
             :playing-video-id="playingVideoId"
+            pickable
+            :picked-ids="pickedIds"
             @loadVideo="playVideo"
+            @pick="onPick"
           />
         </div>
       </div>
     </aside>
+
+    <songPicksDialog ref="picksDialog" @preview="previewPick" />
   </div>
 </template>
 
@@ -181,6 +207,8 @@ import { Search, Loading, ArrowDown, VideoPlay } from '@element-plus/icons-vue'
 import { fetchAnimeYears, fetchSeasonAnime } from '../api/animeThemes'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import youtubeSearch from '../components/youtubeSearch.vue'
+import songPicksDialog from '../components/songPicksDialog.vue'
+import { picks, pickedIds, pickedThemeIds, togglePick } from '../utils/songPicks'
 const cache = new Map()
 const lastSelection = { year: null, season: null }
 let cachedYears = null
@@ -298,6 +326,35 @@ const searchOnYoutube = (theme) => {
 const playVideo = (item) => {
   playingVideoId.value = item.snippet.resourceId.videoId
   playingTitle.value = item.snippet.title
+  playingThumbnail.value = item.snippet.thumbnails?.medium?.url || ''
+}
+
+// ---- 邊聽邊選歌 ----
+const picksDialog = ref(null)
+const playingThumbnail = ref('')
+
+const onPick = (item) => {
+  togglePick({
+    videoId: item.id,
+    title: item.snippet.title,
+    thumbnail: item.snippet.thumbnails?.medium?.url || '',
+    themeId: activeThemeId.value
+  })
+}
+
+const pickPlaying = () => {
+  togglePick({
+    videoId: playingVideoId.value,
+    title: playingTitle.value,
+    thumbnail: playingThumbnail.value,
+    themeId: activeThemeId.value
+  })
+}
+
+const previewPick = (pick) => {
+  playingVideoId.value = pick.videoId
+  playingTitle.value = pick.title
+  playingThumbnail.value = pick.thumbnail
 }
 
 watch([year, season], loadSeason)

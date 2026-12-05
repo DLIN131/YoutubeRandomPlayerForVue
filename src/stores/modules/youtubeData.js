@@ -16,6 +16,12 @@ import { API_KEY } from '../../config/env'
 import { loadPlaylistCache, savePlaylistCache } from '../../utils/playlistCache'
 // user module token and setToken removeToken
 
+// 混合清單的 id：'mix:' 加上各清單 id
+export const MIX_PREFIX = 'mix:'
+export const isMixId = (id) => typeof id === 'string' && id.startsWith(MIX_PREFIX)
+export const mixIdOf = (ids) => MIX_PREFIX + ids.join(',')
+export const parseMixId = (id) => id.slice(MIX_PREFIX.length).split(',').filter(Boolean)
+
 // 把 playlistItems API 的項目轉成清單用的精簡格式；已刪除、私人影片回傳 null
 const toQueueItem = (item) => {
   const title = item.snippet?.title
@@ -109,8 +115,12 @@ export const useYoutubeDataStore = defineStore('data', () => {
   let skippedIds = []
   const userStore = useUserStore()
 
+  // 混合播放載入各個來源清單時，中間的變動不通知播放頁，最後合併完才通知一次
+  let suppressSync = false
+
   // methods
   const markSynced = (mode, added = []) => {
+    if (suppressSync) return
     lastSync.value = {
       version: lastSync.value.version + 1,
       playlistId: currentPlaylistId.value,
@@ -133,6 +143,7 @@ export const useYoutubeDataStore = defineStore('data', () => {
 
   // 完整載入：全部歌曲重抓，可反映刪除與排序變更。成功回傳 true
   const getSnippetData = async (id) => {
+    if (isMixId(id)) return !!(await loadMix(parseMixId(id), 'full'))
     const buffer = []
     const seen = new Set()
     let pageToken = ''
@@ -199,6 +210,7 @@ export const useYoutubeDataStore = defineStore('data', () => {
   // 中間插入、刪除、排序變更偵測不到，要用完整載入。
   // 回傳 { mode, added }，失敗回傳 null
   const updateSnippetData = async (id) => {
+    if (isMixId(id)) return loadMix(parseMixId(id), 'update')
     if (isFetching.value) return null
     if (id !== currentPlaylistId.value || snippetData.value.length === 0) {
       const restored = await restoreFromCache(id, 'restore')
@@ -301,6 +313,8 @@ export const useYoutubeDataStore = defineStore('data', () => {
   }
 
   const getListName = async (listId) => {
+    // 混合清單的名字由 loadMix 設定
+    if (isMixId(listId)) return
     const params = ref({
       part: 'snippet',
       id: listId,
@@ -337,8 +351,10 @@ export const useYoutubeDataStore = defineStore('data', () => {
       if (res) {
         const removeIndex = snippetData.value.findIndex((item) => item.id === id)
         if (removeIndex !== -1) {
-          snippetData.value.splice(removeIndex, 1)
+          const [removed] = snippetData.value.splice(removeIndex, 1)
           saveCurrentCache()
+          // 混合清單：也從原本那個清單的本機資料移除，下次合併不會又出現
+          if (removed.sourceId) removeFromSourceCache(removed.sourceId, id)
         }
         return true
       }
@@ -464,7 +480,8 @@ export const useYoutubeDataStore = defineStore('data', () => {
     }
   }
 
-  const addVideoToPlaylist = async (item, targetId) => {
+  // silent：批次加入時不要每首都跳出 alert
+  const addVideoToPlaylist = async (item, targetId, { silent = false } = {}) => {
     const playlistId = targetId || currentPlaylistId.value
     if (!playlistId) {
       return false
@@ -512,12 +529,97 @@ export const useYoutubeDataStore = defineStore('data', () => {
       console.error('Add to playlist failed', error)
       if (error.response?.status === 401) {
         userStore.clearOauthToken()
-        alert('認證已過期，請重新點擊側邊欄 Connect Account')
-      } else {
+        if (!silent) alert('認證已過期，請重新點擊側邊欄 Connect Account')
+      } else if (!silent) {
         alert('加入清單失敗')
       }
       return false
     }
+  }
+
+  // ---- 多清單混合播放 ----
+  // 合併幾個清單一起隨機播放，同一首歌只出現一次；id 為 'mix:清單1,清單2'
+  const nameOfList = (id) => listNameData.value.find((item) => item.value === id)?.name ||
+    myPlaylistData.value.find((item) => item.value === id)?.name || ''
+
+  const loadMix = async (ids, mode = 'update') => {
+    const mixId = mixIdOf(ids)
+    const before = mixId === currentPlaylistId.value
+      ? snippetData.value
+      : ((await loadPlaylistCache(mixId))?.items || [])
+    const beforeIds = new Set(before.map((item) => item.snippet.resourceId.videoId))
+
+    const sources = []
+    suppressSync = true
+    try {
+      for (const id of ids) {
+        const ok = mode === 'full' ? await getSnippetData(id) : !!(await updateSnippetData(id))
+        if (!ok) continue
+        if (!nameOfList(id)) await getListName(id)
+        sources.push({ id, items: [...snippetData.value] })
+      }
+    } finally {
+      suppressSync = false
+    }
+    if (sources.length === 0) return null
+
+    const seen = new Set()
+    const merged = []
+    for (const source of sources) {
+      for (const item of source.items) {
+        const videoId = item.snippet.resourceId.videoId
+        if (seen.has(videoId)) continue
+        seen.add(videoId)
+        merged.push({ ...item, sourceId: source.id })
+      }
+    }
+
+    const name = `Mix: ${sources.map((source) => nameOfList(source.id) || source.id).join(' + ')}`
+    currentPlaylistId.value = mixId
+    currentListName.value = name
+    snippetData.value = merged
+    resumeToken.value = null
+    skippedIds = []
+    isLoaded.value = true
+    const existing = listNameData.value.find((item) => item.value === mixId)
+    if (existing) {
+      existing.name = name
+    } else {
+      listNameData.value.push({ name, value: mixId })
+    }
+    const added = merged.filter((item) => !beforeIds.has(item.snippet.resourceId.videoId))
+    markSynced(before.length > 0 ? 'update' : 'full', added)
+    await saveCurrentCache()
+    return before.length > 0 ? { mode: 'update', added: added.length } : { mode: 'full', added: merged.length }
+  }
+
+  const removeFromSourceCache = async (sourceId, itemId) => {
+    const cache = await loadPlaylistCache(sourceId)
+    if (!cache) return
+    await savePlaylistCache(sourceId, { ...cache, items: cache.items.filter((item) => item.id !== itemId) })
+  }
+
+  // ---- 失效影片（已刪除、私人）----
+  const getSkippedIds = () => [...skippedIds]
+
+  // 從 YouTube 清單移除已刪除、私人的項目；回傳成功移除的數量
+  const removeSkippedItems = async (ids) => {
+    let removed = 0
+    for (const itemId of ids) {
+      try {
+        await deleteListItem('/playlistItems', itemId)
+        removed += 1
+        skippedIds = skippedIds.filter((skipped) => skipped !== itemId)
+      } catch (error) {
+        console.log('remove unavailable item failed', error)
+        if (error.response?.status === 401) {
+          userStore.clearOauthToken()
+          break
+        }
+      }
+    }
+    await saveCurrentCache()
+    return removed
   }
 
   // return
@@ -547,7 +649,10 @@ export const useYoutubeDataStore = defineStore('data', () => {
     searchVideos,
     getPopularMusic,
     currentPlaylistId,
-    addVideoToPlaylist
+    addVideoToPlaylist,
+    loadMix,
+    getSkippedIds,
+    removeSkippedItems
   }
 }, {
   // pinia-plugin-persistedstate v3 的寫法；清單本身存在 IndexedDB（utils/playlistCache.js）

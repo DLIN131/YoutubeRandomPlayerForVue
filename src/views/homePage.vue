@@ -1,5 +1,12 @@
 <template>
-  <div class="layout-container-modern h-screen w-screen overflow-hidden flex flex-col bg-[#020617] text-white">
+  <div class="layout-container-modern relative h-screen w-screen overflow-hidden flex flex-col bg-[#020617] text-white">
+    <!-- 自訂背景（設定頁選圖片、調透明度） -->
+    <div
+      v-if="backgroundImage"
+      class="app-background"
+      :style="{ backgroundImage: `url(${backgroundImage})`, opacity: settings.backgroundOpacity }"
+      aria-hidden="true"
+    ></div>
     <!-- Full-Screen Mobile Menu Overlay (滿版過渡動畫選單) -->
     <transition name="full-menu">
       <div
@@ -81,6 +88,12 @@
               </button>
             </div>
           </div>
+          <button
+            @click="openMix"
+            class="mt-3 w-full h-11 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-semibold text-gray-200 flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+          >
+            <el-icon><CopyDocument /></el-icon> 混合播放多個清單
+          </button>
         </div>
 
         <!-- Main Navigation Cards -->
@@ -163,6 +176,22 @@
             <div>
               <span class="font-bold text-sm block">Play History</span>
               <span class="text-[10px] text-gray-400">最近播放、最常聽、聽歌回顧</span>
+            </div>
+          </router-link>
+          <router-link
+            to="/settings"
+            @click="isMobileMenuOpen = false"
+            :class="[
+              'col-span-2 p-4 rounded-2xl border flex items-center gap-3 transition-all duration-200 active:scale-95',
+              $route.path === '/settings'
+                ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300 shadow-xl shadow-indigo-500/10'
+                : 'bg-white/5 border-white/5 text-gray-300 hover:bg-white/10 hover:border-white/10'
+            ]"
+          >
+            <el-icon size="24"><Setting /></el-icon>
+            <div>
+              <span class="font-bold text-sm block">Settings</span>
+              <span class="text-[10px] text-gray-400">背景、清理失效影片、備份與還原</span>
             </div>
           </router-link>
         </div>
@@ -310,7 +339,7 @@
     </transition>
 
     <!-- Main App Container -->
-    <div class="flex-1 flex overflow-hidden">
+    <div class="relative z-[1] flex-1 flex overflow-hidden">
       <!-- Desktop Sidebar with Synchronous Width Transition (桌面端側邊欄即時縮放) -->
       <aside
         :class="[
@@ -358,6 +387,10 @@
               <el-menu-item index="/history" class="menu-item-modern">
                 <el-icon><DataLine /></el-icon>
                 <span>Play History</span>
+              </el-menu-item>
+              <el-menu-item index="/settings" class="menu-item-modern">
+                <el-icon><Setting /></el-icon>
+                <span>Settings</span>
               </el-menu-item>
 
               <div class="menu-divider"></div>
@@ -471,6 +504,14 @@
 
             <!-- Desktop Search & Quick History Bar -->
             <div class="hidden md:flex items-center gap-3 flex-1 max-w-2xl">
+              <button
+                @click="openMix"
+                class="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white transition-all"
+                title="混合播放多個清單"
+                aria-label="Mix several playlists"
+              >
+                <el-icon><CopyDocument /></el-icon>
+              </button>
               <el-dropdown @command="handleCommand" trigger="click">
                 <button class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10 transition-all whitespace-nowrap min-w-[140px]">
                   <el-icon><Clock /></el-icon>
@@ -597,7 +638,7 @@
         </transition>
 
         <!-- Main View Outlet -->
-        <main :class="['flex-1 relative bg-[#020617] p-0 overflow-hidden transition-[padding] duration-200', hasMiniPlayer ? 'pb-20' : '']">
+        <main :class="['flex-1 relative p-0 overflow-hidden transition-[padding] duration-200', backgroundImage ? 'bg-transparent' : 'bg-[#020617]', hasMiniPlayer ? 'pb-20' : '']">
           <!-- 播放頁一直掛著、只在其他頁時隱藏，切換頁面音樂不會中斷 -->
           <videoDisplayPage
             v-show="isPlayerRoute"
@@ -612,6 +653,8 @@
         </main>
       </div>
     </div>
+
+    <mixPlaylistsDialog ref="mixDialog" />
   </div>
 </template>
 
@@ -619,12 +662,14 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import videoDisplayPage from './videoDisplayPage.vue'
+import mixPlaylistsDialog from '../components/mixPlaylistsDialog.vue'
+import { backgroundImage } from '../utils/appBackground'
 import {
   House, Download, Expand, Fold, List, CaretBottom,
   Loading, Close, VideoPlay, Connection,
-  Refresh, SwitchButton, Upload, Clock, Headset, Microphone, DataLine
+  Refresh, SwitchButton, Upload, Clock, Headset, Microphone, DataLine, Setting, CopyDocument
 } from '@element-plus/icons-vue'
-import { useYoutubeDataStore, useUserStore, usePlaylistStore } from '../stores'
+import { useYoutubeDataStore, useUserStore, usePlaylistStore, useSettingsStore } from '../stores'
 import { requestYoutubeToken } from '../utils/youtubeAuth'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
@@ -639,6 +684,12 @@ const listNames = computed(() => useYoutubeData.listNameData)
 const route = useRoute()
 const isPlayerRoute = computed(() => route.path === '/player')
 const hasMiniPlayer = ref(false)
+const settings = useSettingsStore()
+const mixDialog = ref(null)
+const openMix = () => {
+  isMobileMenuOpen.value = false
+  mixDialog.value?.open()
+}
 const userStore = useUserStore()
 const playlistStore = usePlaylistStore()
 const isUploading = ref(false)
@@ -798,6 +849,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.app-background {
+  @apply absolute inset-0 z-0 bg-cover bg-center pointer-events-none;
+  transition: opacity 0.2s ease;
+}
+
 .side-menu-modern {
   background: transparent !important;
   border: none !important;

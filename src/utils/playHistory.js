@@ -5,6 +5,7 @@
 // 資料存在 localStorage，寫入會延遲合併，關閉頁面時立即寫入。
 
 import { reactive } from 'vue'
+import { isRestoring } from './restoreGuard'
 
 const KEY = 'playHistory_v1'
 const MAX_PLAYS = 10000
@@ -33,6 +34,7 @@ let saveTimer = null
 const saveNow = () => {
   clearTimeout(saveTimer)
   saveTimer = null
+  if (isRestoring()) return
   try {
     localStorage.setItem(KEY, JSON.stringify(history))
   } catch (error) {

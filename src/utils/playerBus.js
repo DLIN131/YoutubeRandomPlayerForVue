@@ -9,7 +9,9 @@ export const playerBus = {
   // 立刻播放；item 是清單項目格式 { id, snippet: { title, resourceId: { videoId }, thumbnails } }
   play: (item) => handlers.play?.(item),
   // 排進「下一首播放」
-  playNext: (item) => handlers.playNext?.(item)
+  playNext: (item) => handlers.playNext?.(item),
+  // 把目前清單整個重新隨機後從第一首開始（混合播放用）
+  shuffleAll: () => handlers.shuffleAll?.()
 }
 
 // 把只有 videoId 和標題的資料轉成清單項目格式（id 用 videoId，加入 YouTube 清單時要用）

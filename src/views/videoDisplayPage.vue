@@ -404,7 +404,9 @@
           v-show="activeTab === 'search'"
           :query="searchQuery"
           :playing-video-id="audioTrack ? '' : videoId"
+          show-play-next
           @loadVideo="loadVideo"
+          @playNext="playNext"
         />
       </div>
     </aside>
@@ -459,6 +461,7 @@ import { useYoutubeDataStore, usePlaylistStore, useUserStore, useSettingsStore }
 import { registerPlayer } from '../utils/playerBus'
 import { loadSession, saveSession } from '../utils/playbackSession'
 import { tracker, smartShuffle } from '../utils/playHistory'
+import { recordFailure } from '../utils/failedVideos'
 import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import audioPlayer from '../components/audioPlayer.vue'
@@ -469,14 +472,13 @@ import searchCard from '../components/searchCard.vue'
 import uiIcon from '../components/uiIcon.vue'
 import lyricsPanel from '../components/lyricsPanel.vue'
 import { segmentsFor, segmentLabel } from '../utils/sponsorBlock'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox, ElMessage } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
 import recommendationList from '../components/recommendationList.vue'
 import virtualList from '../components/virtualList.vue'
 import { downloadData } from '../api/downloadData'
 import { requestYoutubeToken } from '../utils/youtubeAuth'
 import { Download, Close, Loading, Delete } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 
 const props = defineProps({
@@ -769,9 +771,20 @@ const onEnded = () => {
   advance(true)
 }
 
-// 影片無法播放（已刪除、私人、禁止嵌入）：直接跳下一首，單曲循環也跳過
-const onPlayerError = () => {
+// 影片無法播放（已刪除、私人、禁止嵌入）：記下來給「清理失效影片」，直接跳下一首，單曲循環也跳過
+const onPlayerError = (code) => {
   clearTimeout(timeOut)
+  const item = currentItem.value
+  if (item && !audioTrack.value) {
+    const inList = clickIndex.value >= 0
+    recordFailure({
+      videoId: item.snippet.resourceId.videoId,
+      title: item.snippet.title,
+      itemId: inList ? item.id : null,
+      playlistId: inList ? (item.sourceId || queuePlaylistId.value) : null,
+      code
+    })
+  }
   advance(true)
 }
 
@@ -1252,7 +1265,15 @@ const playFromAnywhere = (item) => {
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeyDown)
   window.addEventListener('pagehide', onPageHide)
-  registerPlayer({ play: playFromAnywhere, playNext })
+  registerPlayer({
+    play: playFromAnywhere,
+    playNext,
+    // 混合播放：從頭重新隨機
+    shuffleAll: () => {
+      clickIndex.value = -1
+      setRandomPlay()
+    }
+  })
   openSearchFromRoute()
   if (useYoutubeData.snippetData.length > 0) {
     resumeLatest()

@@ -50,6 +50,16 @@ export const loadPlaylistCache = async (playlistId) => {
   }
 }
 
+// 備份用：所有清單的快取
+export const loadAllPlaylistCaches = async () => {
+  try {
+    return (await run('readonly', (store) => store.getAll())) ?? []
+  } catch (error) {
+    console.log('load all playlist caches failed', error)
+    return []
+  }
+}
+
 export const savePlaylistCache = async (playlistId, { items = [], resumeToken = null, skippedIds = [] } = {}) => {
   if (!playlistId) return
   try {

@@ -81,13 +81,41 @@
               <p class="text-[10px] text-gray-500 mt-1 truncate">{{ item.channelTitle }}</p>
             </div>
 
-            <button
-              @click.stop="addDialog.open(item)"
-              class="w-8 h-8 flex-shrink-0 self-center flex items-center justify-center rounded-lg bg-white/5 text-gray-400 hover:bg-indigo-500 hover:text-white transition-all opacity-0 group-hover:opacity-100"
-              :title="`Add ${item.snippet.title} to playlist`"
-            >
-              <el-icon><Plus /></el-icon>
-            </button>
+            <div class="flex flex-col gap-1.5 self-center shrink-0">
+              <button
+                v-if="pickable"
+                @click.stop="$emit('pick', item)"
+                :class="[
+                  'w-8 h-8 flex items-center justify-center rounded-lg transition-all',
+                  pickedIds.has(item.id) ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500 hover:text-white' : 'bg-white/5 text-gray-400 hover:bg-indigo-500 hover:text-white'
+                ]"
+                :title="pickedIds.has(item.id) ? '取消選取' : '選取（之後一次加入清單）'"
+                :aria-label="pickedIds.has(item.id) ? `Unpick ${item.snippet.title}` : `Pick ${item.snippet.title}`"
+                :aria-pressed="pickedIds.has(item.id)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <template v-if="pickedIds.has(item.id)"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></template>
+                  <template v-else><circle cx="12" cy="12" r="10" /><path d="M8 12h8" /><path d="M12 8v8" /></template>
+                </svg>
+              </button>
+              <button
+                v-if="showPlayNext"
+                @click.stop="$emit('playNext', item)"
+                class="search-action"
+                title="Play next"
+                :aria-label="`Play ${item.snippet.title} next`"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 12H3" /><path d="M16 6H3" /><path d="M16 18H3" /><path d="M18 9v6" /><path d="M21 12h-6" /></svg>
+              </button>
+              <button
+                @click.stop="addDialog.open(item)"
+                class="search-action"
+                :title="`Add ${item.snippet.title} to playlist`"
+                :aria-label="`Add ${item.snippet.title} to playlist`"
+              >
+                <el-icon><Plus /></el-icon>
+              </button>
+            </div>
           </div>
         </div>
       </template>
@@ -112,10 +140,15 @@ const props = defineProps({
   // 正在播放的影片 id，用來標示清單中的項目
   playingVideoId: { type: String, default: '' },
   // 結果清單的最大高度；傳空字串表示由外層容器決定高度
-  maxHeight: { type: String, default: 'calc(100vh - 230px)' }
+  maxHeight: { type: String, default: 'calc(100vh - 230px)' },
+  // 顯示「下一首播放」按鈕（播放頁）
+  showPlayNext: { type: Boolean, default: false },
+  // 顯示「選取」按鈕（動畫 OP/ED 頁邊聽邊選歌）；pickedIds 是已選的 videoId
+  pickable: { type: Boolean, default: false },
+  pickedIds: { type: Object, default: () => new Set() }
 })
 
-defineEmits(['loadVideo'])
+defineEmits(['loadVideo', 'playNext', 'pick'])
 
 const youtubeStore = useYoutubeDataStore()
 const { searchResults, popularVideos } = storeToRefs(youtubeStore)
@@ -180,6 +213,26 @@ defineExpose({ searchFor: applyQuery })
 </script>
 
 <style scoped>
+.search-action {
+  @apply w-8 h-8 flex items-center justify-center rounded-lg bg-white/5 text-gray-400 transition-all;
+}
+
+.search-action:hover {
+  @apply bg-indigo-500 text-white;
+}
+
+/* 有滑鼠時滑過才顯示；觸控裝置一直顯示 */
+@media (hover: hover) {
+  .search-action {
+    opacity: 0;
+  }
+
+  .group:hover .search-action,
+  .group:focus-within .search-action {
+    opacity: 1;
+  }
+}
+
 .virtual-list {
   scrollbar-gutter: stable;
 }
