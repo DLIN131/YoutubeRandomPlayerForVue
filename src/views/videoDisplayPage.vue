@@ -91,6 +91,36 @@
               >
                 <uiIcon :name="copied ? 'check' : 'copy'" :size="16" />
               </button>
+              <!-- 睡眠定時器 -->
+              <el-dropdown trigger="click" @command="setSleepTimer">
+                <button
+                  :class="['copy-btn', { 'is-on': sleepActive }]"
+                  :aria-label="sleepActive ? `Sleep timer: ${sleepText}` : 'Sleep timer'"
+                  :title="sleepActive ? `Sleep timer: ${sleepText}` : 'Sleep timer'"
+                >
+                  <uiIcon name="moon" :size="16" />
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item v-for="minutes in [15, 30, 45, 60, 90]" :key="minutes" :command="minutes">{{ minutes }} 分鐘後停止</el-dropdown-item>
+                    <el-dropdown-item command="custom">自訂時間…</el-dropdown-item>
+                    <el-dropdown-item command="afterSong">播完這首後停止</el-dropdown-item>
+                    <el-dropdown-item v-if="sleepActive" command="cancel" divided>取消睡眠定時</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+            <!-- 睡眠定時、跳過片段的狀態 -->
+            <div v-if="sleepActive || activeSegments.length" class="mt-2 flex flex-wrap gap-2">
+              <span v-if="sleepActive" class="status-chip">
+                <uiIcon name="moon" :size="13" />
+                <span class="tabular-nums">{{ sleepText }}</span>
+                <button class="status-chip-x" aria-label="Cancel sleep timer" @click="cancelSleep(true)"><uiIcon name="x" :size="12" /></button>
+              </span>
+              <span v-if="activeSegments.length" class="status-chip" :title="activeSegments.map((s) => `${formatClock(s.start)}–${formatClock(s.end)} ${segmentLabel(s.category)}`).join('\n')">
+                <uiIcon name="scissors" :size="13" />
+                會跳過 {{ activeSegments.length }} 段非音樂片段
+              </span>
             </div>
           </div>
 
@@ -147,6 +177,16 @@
                 @click="toggleSmartShuffle"
               >
                 <uiIcon name="sparkles" :size="16" />
+              </button>
+              <!-- 跳過 MV 的劇情、對白、業配（SponsorBlock） -->
+              <button
+                :class="['chip-btn !w-9 !px-0 justify-center', { 'is-on': settings.skipSegments }]"
+                :title="settings.skipSegments ? 'Skipping non-music parts (SponsorBlock)' : 'Not skipping non-music parts'"
+                :aria-label="settings.skipSegments ? 'Stop skipping non-music parts' : 'Skip non-music parts'"
+                :aria-pressed="settings.skipSegments"
+                @click="settings.skipSegments = !settings.skipSegments"
+              >
+                <uiIcon name="scissors" :size="16" />
               </button>
               <!-- 循環模式：清單循環 → 單曲循環 → 不循環 -->
               <button
@@ -428,6 +468,9 @@ import { useRoute, useRouter } from 'vue-router'
 import searchCard from '../components/searchCard.vue'
 import uiIcon from '../components/uiIcon.vue'
 import lyricsPanel from '../components/lyricsPanel.vue'
+import { segmentsFor, segmentLabel } from '../utils/sponsorBlock'
+import { ElMessageBox } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
 import recommendationList from '../components/recommendationList.vue'
 import virtualList from '../components/virtualList.vue'
 import { downloadData } from '../api/downloadData'
@@ -649,6 +692,7 @@ const loadVideo = async (item, index) => {
   isPrepare.value = true
   videoId.value = item.snippet.resourceId.videoId
   tracker.start(isAudio ? null : videoId.value, item.snippet.title)
+  loadSegments(isAudio ? '' : videoId.value)
 
   if (index !== -1) {
     changeIsPlayingItemBg(index)
@@ -712,6 +756,10 @@ const changeToNext = () => advance(false)
 
 // 歌曲播完：單曲循環就從頭再播，否則換下一首
 const onEnded = () => {
+  if (sleepAfterSong.value) {
+    finishSleep()
+    return
+  }
   if (settings.repeatMode === 'one') {
     tracker.restart()
     playerRef.value?.seekTo(0)
@@ -785,6 +833,126 @@ const seekToTime = (seconds) => {
   playerRef.value?.seekTo(seconds)
   position.value = seconds
 }
+
+const formatClock = (seconds) => {
+  const s = Math.max(0, Math.round(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// ---- 跳過非音樂片段（SponsorBlock）----
+const segments = ref([])
+const segmentsVideoId = ref('')
+const activeSegments = computed(() => (settings.skipSegments && segmentsVideoId.value === videoId.value ? segments.value : []))
+let announcedSegments = new Set()
+
+const loadSegments = async (vid) => {
+  segments.value = []
+  segmentsVideoId.value = ''
+  announcedSegments = new Set()
+  if (!vid || !settings.skipSegments) return
+  const found = await segmentsFor(vid)
+  if (videoId.value !== vid) return
+  segments.value = found
+  segmentsVideoId.value = vid
+}
+
+watch(() => settings.skipSegments, (on) => {
+  if (on && !audioTrack.value) loadSegments(videoId.value)
+})
+
+tickHandlers.push(() => {
+  const list = activeSegments.value
+  if (list.length === 0) return
+  const time = position.value
+  const segment = list.find((s) => time >= s.start && time < s.end - 0.5)
+  if (!segment) return
+  if (!announcedSegments.has(segment.start)) {
+    announcedSegments.add(segment.start)
+    ElMessage.info(`已跳過${segmentLabel(segment.category)}`)
+  }
+  // 片段一路到影片結尾：當作播完，直接接下一首（單曲循環、睡眠定時照常處理）
+  if (durationSec.value > 0 && segment.end >= durationSec.value - 1) {
+    onEnded()
+  } else {
+    seekToTime(segment.end)
+  }
+})
+
+// ---- 睡眠定時器：時間到前 10 秒慢慢降低音量再暫停 ----
+const sleepEndsAt = ref(0)
+const sleepAfterSong = ref(false)
+const sleepLeft = ref(0)
+let fadeBase = null
+const sleepActive = computed(() => sleepEndsAt.value > 0 || sleepAfterSong.value)
+const sleepText = computed(() => (sleepAfterSong.value ? '播完這首後停止' : `${formatClock(sleepLeft.value)} 後停止`))
+
+const restoreVolume = (volume) => {
+  playerRef.value?.setVolume(volume)
+  volumeRange.value = volume
+  lastVolume.value = volume
+}
+
+const cancelSleep = (restore) => {
+  if (restore && fadeBase !== null) restoreVolume(fadeBase)
+  fadeBase = null
+  sleepEndsAt.value = 0
+  sleepAfterSong.value = false
+}
+
+const finishSleep = () => {
+  const base = fadeBase
+  cancelSleep(false)
+  pauseVideo()
+  // 暫停後把音量調回來，下次播放是原本的音量
+  if (base !== null) setTimeout(() => restoreVolume(base), 400)
+  ElMessage.info('睡眠定時器：已暫停播放')
+}
+
+const setSleepTimer = async (command) => {
+  if (command === 'cancel') return cancelSleep(true)
+  if (command === 'afterSong') {
+    cancelSleep(true)
+    sleepAfterSong.value = true
+    ElMessage.success('播完這首後停止')
+    return
+  }
+  let minutes = command
+  if (command === 'custom') {
+    try {
+      const { value } = await ElMessageBox.prompt('幾分鐘後停止播放？', '睡眠定時器', {
+        confirmButtonText: '開始',
+        cancelButtonText: '取消',
+        inputPattern: /^\d{1,3}$/,
+        inputErrorMessage: '請輸入 1–999 的分鐘數',
+        inputValue: '20'
+      })
+      minutes = Number(value)
+    } catch {
+      return
+    }
+  }
+  if (!minutes) return
+  cancelSleep(true)
+  sleepEndsAt.value = Date.now() + minutes * 60000
+  sleepLeft.value = minutes * 60
+  ElMessage.success(`${minutes} 分鐘後停止播放`)
+}
+
+const sleepTimer = setInterval(() => {
+  let left = null
+  if (sleepEndsAt.value) {
+    left = (sleepEndsAt.value - Date.now()) / 1000
+  } else if (sleepAfterSong.value && durationSec.value > 0) {
+    left = durationSec.value - position.value
+  }
+  if (left === null) return
+  sleepLeft.value = Math.max(0, left)
+  if (left <= 10 && isPlaying.value) {
+    if (fadeBase === null) fadeBase = Number(volumeRange.value) || lastVolume.value || 100
+    playerRef.value?.setVolume(Math.round(fadeBase * Math.max(left, 0) / 10))
+  }
+  if (sleepEndsAt.value && left <= 0) finishSleep()
+}, 1000)
 tickHandlers.push((seconds) => tracker.tick(seconds, durationSec.value))
 
 // 記住目前的清單、歌曲、秒數與隨機順序
@@ -1100,6 +1268,7 @@ onBeforeUnmount(() => {
   clearTimeout(timeOut)
   clearInterval(tickTimer)
   clearInterval(lyricsTimer)
+  clearInterval(sleepTimer)
 })
 
 watch(
@@ -1245,6 +1414,14 @@ watch(
 
 .copy-btn:hover {
   @apply bg-white/10 text-white;
+}
+
+.status-chip {
+  @apply inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1.5 rounded-full text-[11px] font-semibold text-indigo-100 bg-indigo-500/[0.15] border border-indigo-400/25;
+}
+
+.status-chip-x {
+  @apply w-5 h-5 rounded-full flex items-center justify-center text-indigo-200 hover:bg-white/10;
 }
 
 .copy-btn.is-on {
