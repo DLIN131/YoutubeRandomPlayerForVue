@@ -154,12 +154,21 @@ watch([startIndex, endIndex], ([start, end]) => {
   emit('rangeChange', { start, end })
 }, { immediate: true })
 
+// 用 ResizeObserver 追蹤清單高度：除了視窗縮放，清單從隱藏變成顯示（切換分頁、手機抽屜）、
+// 旁邊的歌詞面板打開時高度也會變，只聽 window resize 會算錯要畫幾列
+let resizeObserver = null
 onMounted(() => {
   updateViewportHeight()
-  window.addEventListener('resize', updateViewportHeight)
+  if (typeof ResizeObserver === 'function' && containerRef.value) {
+    resizeObserver = new ResizeObserver(updateViewportHeight)
+    resizeObserver.observe(containerRef.value)
+  } else {
+    window.addEventListener('resize', updateViewportHeight)
+  }
 })
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
   window.removeEventListener('resize', updateViewportHeight)
 })
 

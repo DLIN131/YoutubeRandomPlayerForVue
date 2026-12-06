@@ -14,6 +14,7 @@ const KEYS = [
   'playHistory_v1',
   'lyricsChoices_v1',
   'playbackSession_v1',
+  'upNextQueue_v1',
   'animePicks_v1',
   'failedVideos_v1',
   'hiddenSongs_v1',

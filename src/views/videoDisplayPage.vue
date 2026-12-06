@@ -400,12 +400,12 @@
                       <uiIcon name="playNext" :size="14" />
                     </button>
                     <button
-                      @click.stop="download(item, index)"
-                      :class="['item-action', isDownloading[index] ? 'is-busy' : '']"
+                      @click.stop="downloadMp3(item)"
+                      :class="['item-action', isDownloadingVideo(item.snippet.resourceId.videoId) ? 'is-busy' : '']"
                       :aria-label="`Download ${item.snippet.title}`"
                       title="Download MP3"
                     >
-                      <el-icon size="14" v-if="!isDownloading[index]"><Download /></el-icon>
+                      <el-icon size="14" v-if="!isDownloadingVideo(item.snippet.resourceId.videoId)"><Download /></el-icon>
                       <el-icon size="14" v-else class="is-loading"><Loading /></el-icon>
                     </button>
                     <button
@@ -512,30 +512,33 @@
 <script setup>
 import { useYoutubeDataStore, usePlaylistStore, useUserStore, useSettingsStore } from '../stores'
 import { registerPlayer } from '../utils/playerBus'
-import { loadSession, saveSession } from '../utils/playbackSession'
+import { loadSession, saveSession, loadUpNext, saveUpNext, compactItem } from '../utils/playbackSession'
 import { tracker, smartShuffle } from '../utils/playHistory'
 import { recordFailure } from '../utils/failedVideos'
 import { hiddenIds, isHidden, hideSong, unhideSong } from '../utils/hiddenSongs'
 import { relatedTo, toRadioItem } from '../utils/relatedSongs'
 import addToPlaylistDialog from '../components/addToPlaylistDialog.vue'
-import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch, defineAsyncComponent } from 'vue'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import audioPlayer from '../components/audioPlayer.vue'
-import genreExplore from '../components/genreExplore.vue'
-import youtubeSearch from '../components/youtubeSearch.vue'
 import { useRoute, useRouter } from 'vue-router'
-import searchCard from '../components/searchCard.vue'
 import uiIcon from '../components/uiIcon.vue'
-import lyricsPanel from '../components/lyricsPanel.vue'
 import { segmentsFor, segmentLabel } from '../utils/sponsorBlock'
+import { createMediaSession } from '../utils/mediaSession'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import similarSongs from '../components/similarSongs.vue'
 import virtualList from '../components/virtualList.vue'
-import { downloadData } from '../api/downloadData'
+import { downloadMp3, isDownloadingVideo } from '../utils/downloadMp3'
 import { requestYoutubeToken } from '../utils/youtubeAuth'
 import { Download, Close, Loading, Delete } from '@element-plus/icons-vue'
 import 'element-plus/es/components/message/style/css'
+
+// 用到才載入的面板（歌詞、相似歌曲、Genres、YouTube 搜尋、清單內搜尋），首頁開啟時少下載一些程式
+const lyricsPanel = defineAsyncComponent(() => import('../components/lyricsPanel.vue'))
+const similarSongs = defineAsyncComponent(() => import('../components/similarSongs.vue'))
+const genreExplore = defineAsyncComponent(() => import('../components/genreExplore.vue'))
+const youtubeSearch = defineAsyncComponent(() => import('../components/youtubeSearch.vue'))
+const searchCard = defineAsyncComponent(() => import('../components/searchCard.vue'))
 
 const props = defineProps({
   // 目前是不是在播放頁；在其他頁時播放頁只是隱藏，音樂繼續播
@@ -601,7 +604,10 @@ const startAt = ref(0)
 let pendingStart = 0
 
 const snippetData = ref([])
-const volumeRange = ref(0)
+// 播放器回報音量之前先當作 100，避免還沒開始播就按靜音時被當成「取消靜音」
+const volumeRange = ref(100)
+// 最近一次在這個網頁改音量的時間：YouTube 回報的音量會慢一點才更新，剛改完不要被舊的值蓋回去
+let volumeChangedAt = 0
 const title = ref('')
 const videoId = ref('')
 const id = ref(0)
@@ -611,7 +617,6 @@ const playerRef = ref(null)
 const playerContainerRef = ref(null)
 const scrollRef = ref(null)
 const clickIndex = ref(-1)
-const isDownloading = ref([])
 let timeOut = null
 const next = ref({
   prevItem: null,
@@ -987,8 +992,14 @@ const changeToPrev = () => {
 
 const getPlayerState = (state) => {
   playerState.value = state.data
-  volumeRange.value = state.target.getVolume()
-  lastVolume.value = volumeRange.value
+  // 同步在 YouTube 播放器裡直接調的音量；剛在這裡改過音量就以這裡為準
+  if (Date.now() - volumeChangedAt > 1500 && fadeBase === null) {
+    const reported = Number(state.target.getVolume())
+    if (Number.isFinite(reported)) {
+      volumeRange.value = reported
+      lastVolume.value = reported
+    }
+  }
   clearTimeout(timeOut)
   if (state.data === 0) {
     onEnded()
@@ -1029,7 +1040,8 @@ const tickTimer = setInterval(onTick, 500)
 
 // 顯示歌詞時更頻繁地讀位置，歌詞亮起的時間比較準
 const lyricsTimer = setInterval(async () => {
-  if (!settings.showLyrics || !isPlaying.value || !playerRef.value || audioTrack.value) return
+  // 歌詞看不到時（在其他頁、分頁在背景）不用讀
+  if (!settings.showLyrics || !props.active || document.hidden || !isPlaying.value || !playerRef.value || audioTrack.value) return
   position.value = Number(await playerRef.value.getCurrentTime()) || position.value
 }, 250)
 
@@ -1091,6 +1103,7 @@ const sleepActive = computed(() => sleepEndsAt.value > 0 || sleepAfterSong.value
 const sleepText = computed(() => (sleepAfterSong.value ? '播完這首後停止' : `${formatClock(sleepLeft.value)} 後停止`))
 
 const restoreVolume = (volume) => {
+  volumeChangedAt = Date.now()
   playerRef.value?.setVolume(volume)
   volumeRange.value = volume
   lastVolume.value = volume
@@ -1168,13 +1181,19 @@ const persistSession = () => {
     playlistId: queuePlaylistId.value,
     itemId: item.id,
     videoId: item.snippet.resourceId.videoId,
+    // 不在清單裡的歌（電台、搜尋、下一首播放）：記下整首，重開網頁也能接著播這首
+    item: clickIndex.value < 0 ? compactItem(item) : null,
     position: Math.floor(position.value),
     shuffled: isShuffled.value,
     order: isShuffled.value ? snippetData.value.map((song) => song.id) : null
   })
 }
 
-const onPageHide = () => persistSession()
+const onPageHide = () => {
+  persistSession()
+  clearTimeout(upNextSaveTimer)
+  saveUpNext({ items: upNext.value, radioSeed: radioSeed.value })
+}
 
 const pauseVideo = () => {
   playerRef.value?.pause()
@@ -1191,15 +1210,18 @@ const seekTo = async (seconds) => {
   playerRef.value.seekTo(currentTime)
 }
 
-const setVolume = async (volume) => {
+// 方向鍵調音量：以畫面上的音量為基準（YouTube 回報的音量會慢一點更新，連按時會算錯）
+const setVolume = (volume) => {
   if (!playerRef.value) return
-  let currentVolume = await playerRef.value.getVolume()
-  currentVolume = Math.min(100, Math.max(0, currentVolume + volume))
+  const currentVolume = Math.min(100, Math.max(0, Number(volumeRange.value) + volume))
+  volumeChangedAt = Date.now()
   volumeRange.value = currentVolume
+  lastVolume.value = currentVolume
   playerRef.value.setVolume(currentVolume)
 }
 
 const handleVolumeChange = () => {
+  volumeChangedAt = Date.now()
   lastVolume.value = Number(volumeRange.value)
   playerRef.value?.setVolume(Number(volumeRange.value))
 }
@@ -1268,26 +1290,6 @@ const setOrderPlay = () => {
   loadVideo(snippetData.value[0], 0)
 }
 
-const download = async (item, index) => {
-  try {
-    isDownloading.value[index] = true
-    const res = await downloadData(item.snippet.resourceId.videoId)
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${item.snippet.title}.mp3`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  } catch (err) {
-    console.log(err)
-  } finally {
-    isDownloading.value[index] = false
-  }
-}
-
 const ensureOauthToken = async () => {
   if (userStore.oauthToken) return true
   try {
@@ -1303,14 +1305,46 @@ const ensureOauthToken = async () => {
 
 const deleteVideo = async (id) => {
   if (!confirm('Delete this track from YouTube playlist?')) return
-  const isAuthorized = await ensureOauthToken()
-  if (!isAuthorized) return
+  if (!await ensureOauthToken()) return
 
-  const isDeleted = await useYoutubeData.deleteItem(id)
-  if (isDeleted) {
-    const index = snippetData.value.findIndex((item) => item.id === id)
-    if (index !== -1) snippetData.value.splice(index, 1)
+  let result = await useYoutubeData.deleteItem(id)
+  // 授權過期：重新授權一次再試
+  if (result === 'unauthorized') {
+    if (!await ensureOauthToken()) return
+    result = await useYoutubeData.deleteItem(id)
   }
+  if (result !== true) {
+    ElMessage.error(result === 'unauthorized' ? '授權已過期，請重新連結 YouTube 帳號' : '刪除失敗，請稍後再試')
+    return
+  }
+  removeFromQueue(id)
+  ElMessage.success('已從 YouTube 播放清單刪除')
+}
+
+// 從播放佇列拿掉一首，正在播的歌、上一首、下一首維持正確的位置
+const removeFromQueue = (itemId) => {
+  const index = snippetData.value.findIndex((item) => item.id === itemId)
+  upNext.value = upNext.value.filter((item) => item.id !== itemId)
+  if (index === -1) return
+  const playingIndex = clickIndex.value
+  const playingItemId = playingIndex >= 0 ? snippetData.value[playingIndex]?.id : null
+  snippetData.value.splice(index, 1)
+  if (playingIndex < 0) {
+    // 沒有在播清單裡的歌：下一首的位置跟著往前
+    if (next.value.nextIndex > index) next.value.nextIndex -= 1
+    return
+  }
+  if (index === playingIndex) {
+    // 刪掉的是正在播的歌：繼續播完，下一首是補到這個位置的歌
+    clickIndex.value = -1
+    id.value = -1
+    next.value.prevIndex = index - 1
+    next.value.prevItem = snippetData.value[index - 1]
+    next.value.nextIndex = index
+    next.value.nextItem = snippetData.value[index]
+    return
+  }
+  relinkPlaying(playingItemId)
 }
 
 // 正在輸入文字（網址、搜尋框、滑桿）時不要觸發快捷鍵
@@ -1319,34 +1353,46 @@ const isEditableTarget = (el) => el instanceof HTMLElement &&
 
 const handleGlobalKeyDown = (e) => {
   if (!props.active || isSearching.value || !isPrepare.value) return
-  if (e.ctrlKey || e.metaKey || e.altKey || isEditableTarget(e.target)) return
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || isEditableTarget(e.target)) return
+  // 用實體按鍵位置（e.code）判斷：切到注音、日文等輸入法或其他鍵盤配置時快捷鍵一樣有效
+  const key = e.code
   // 焦點在按鈕上時，空白鍵交給按鈕本身
-  if (e.keyCode === 32 && e.target instanceof HTMLElement && e.target.closest('button, [role="button"], a')) return
-  if (e.keyCode === 87) {
-    changeToPrev()
-  } else if (e.keyCode === 83) {
-    changeToNext()
-  } else if (e.keyCode === 65) {
-    seekTo(-5)
-  } else if (e.keyCode === 68) {
-    seekTo(5)
-  } else if (e.keyCode === 32) {
-    e.preventDefault()
-    if (isPlaying.value) {
-      pauseVideo()
-    } else {
-      playVideo()
-    }
-  } else if (e.keyCode === 38) {
-    e.preventDefault()
-    setVolume(5)
-  } else if (e.keyCode === 40) {
-    e.preventDefault()
-    setVolume(-5)
-  } else if (e.keyCode === 37) {
-    seekTo(-5)
-  } else if (e.keyCode === 39) {
-    seekTo(5)
+  if (key === 'Space' && e.target instanceof HTMLElement && e.target.closest('button, [role="button"], a')) return
+  // 按住不放時，換歌、靜音不要連續觸發
+  if (e.repeat && ['KeyW', 'KeyS', 'KeyM', 'Space'].includes(key)) {
+    if (key === 'Space') e.preventDefault()
+    return
+  }
+  switch (key) {
+    case 'KeyW':
+      changeToPrev()
+      break
+    case 'KeyS':
+      changeToNext()
+      break
+    case 'KeyA':
+    case 'ArrowLeft':
+      seekTo(-5)
+      break
+    case 'KeyD':
+    case 'ArrowRight':
+      seekTo(5)
+      break
+    case 'KeyM':
+      toggleMute()
+      break
+    case 'Space':
+      e.preventDefault()
+      isPlaying.value ? pauseVideo() : playVideo()
+      break
+    case 'ArrowUp':
+      e.preventDefault()
+      setVolume(5)
+      break
+    case 'ArrowDown':
+      e.preventDefault()
+      setVolume(-5)
+      break
   }
 }
 
@@ -1372,13 +1418,29 @@ const resumeLatest = () => {
   }
   if (snippetData.value.length === 0) return
 
+  // 重開網頁接著播，不算是「自己點了別的歌」，電台不要關
+  keepRadio = true
+  const listIndex = Math.min(useYoutubeData.latestIndex || 0, snippetData.value.length - 1)
+  // 上次播的是清單外的歌（電台、搜尋）：接著播那首，播完回到清單上次的位置
+  if (sameList && session.item) {
+    const item = compactItem(session.item)
+    if (item) {
+      pendingStart = Math.max(0, (session.position || 0) - 2)
+      next.value.prevIndex = listIndex
+      next.value.prevItem = snippetData.value[listIndex]
+      next.value.nextIndex = listIndex + 1
+      next.value.nextItem = snippetData.value[listIndex + 1]
+      loadVideo(item, -1)
+      return
+    }
+  }
   let index = -1
   if (sameList) {
     index = snippetData.value.findIndex((song) => song.id === session.itemId)
     if (index === -1) index = snippetData.value.findIndex((song) => song.snippet.resourceId.videoId === session.videoId)
   }
   if (index === -1) {
-    index = Math.min(useYoutubeData.latestIndex || 0, snippetData.value.length - 1)
+    index = listIndex
   } else {
     pendingStart = Math.max(0, (session.position || 0) - 2)
   }
@@ -1453,6 +1515,74 @@ const playFromAnywhere = (item) => {
   loadVideo(index === -1 ? item : snippetData.value[index], index)
 }
 
+// ---- 系統媒體控制（媒體鍵、通知列、鎖定畫面）與分頁標題 ----
+const mediaSession = createMediaSession({
+  play: () => playVideo(),
+  pause: () => pauseVideo(),
+  previous: () => isPrepare.value && changeToPrev(),
+  next: () => isPrepare.value && changeToNext(),
+  seekBy: (seconds) => seekTo(seconds),
+  seekTo: (seconds) => seekToTime(seconds)
+})
+
+watch([currentItem, audioTrack, () => useYoutubeData.currentListName, clickIndex], () => {
+  const item = currentItem.value
+  if (!isPrepare.value || !item) {
+    mediaSession.setMetadata()
+    return
+  }
+  if (audioTrack.value) {
+    const cover = audioTrack.value.cover
+    mediaSession.setMetadata({
+      title: item.snippet.title,
+      artist: audioTrack.value.artist || '',
+      album: 'Genres',
+      artwork: cover ? [{ src: cover, sizes: '480x480' }] : []
+    })
+    return
+  }
+  const vid = videoIdOf(item)
+  mediaSession.setMetadata({
+    title: item.snippet.title,
+    artist: item.channelTitle || item.channel || '',
+    album: clickIndex.value >= 0 ? useYoutubeData.currentListName : (radioSeed.value ? '電台' : ''),
+    artwork: [
+      { src: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg`, sizes: '320x180', type: 'image/jpeg' },
+      { src: `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`, sizes: '480x360', type: 'image/jpeg' }
+    ]
+  })
+})
+watch(isPlaying, (playing) => mediaSession.setPlaying(playing))
+// 播 Audius 時頁面本身就有 <audio>，不需要無聲的 anchor
+watch(audioTrack, (track) => mediaSession.setAnchorEnabled(!track), { immediate: true })
+tickHandlers.push(() => mediaSession.setPosition({ duration: durationSec.value, position: position.value }))
+
+// 分頁標題顯示正在播的歌，切到別的分頁也看得到
+const baseTitle = document.title
+watch([isPrepare, isPlaying, title], () => {
+  document.title = isPrepare.value && title.value
+    ? `${isPlaying.value ? '▶ ' : ''}${title.value} · YT Player`
+    : baseTitle
+}, { immediate: true })
+
+// 接下來播放、電台：變動後存起來，重新整理網頁後接著用
+const restoreUpNext = () => {
+  const saved = loadUpNext()
+  upNext.value = saved.items
+  if (saved.radioSeed) {
+    radioSeed.value = { ...saved.radioSeed, radio: true }
+    radioSeen.add(videoIdOf(saved.radioSeed))
+    saved.items.forEach((item) => radioSeen.add(videoIdOf(item)))
+  }
+}
+restoreUpNext()
+
+let upNextSaveTimer = null
+watch([upNext, radioSeed], () => {
+  clearTimeout(upNextSaveTimer)
+  upNextSaveTimer = setTimeout(() => saveUpNext({ items: upNext.value, radioSeed: radioSeed.value }), 300)
+})
+
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeyDown)
   window.addEventListener('pagehide', onPageHide)
@@ -1490,6 +1620,9 @@ onBeforeUnmount(() => {
   clearInterval(tickTimer)
   clearInterval(lyricsTimer)
   clearInterval(sleepTimer)
+  clearTimeout(upNextSaveTimer)
+  mediaSession.destroy()
+  document.title = baseTitle
 })
 
 watch(
