@@ -78,7 +78,9 @@
               <p :class="['text-xs font-bold leading-tight line-clamp-2', item.id === playingVideoId ? 'text-indigo-300' : 'text-gray-200']">
                 {{ item.snippet.title }}
               </p>
-              <p class="text-[10px] text-gray-500 mt-1 truncate">{{ item.channelTitle }}</p>
+              <p class="text-[10px] text-gray-500 mt-1 truncate">
+                <span v-if="playlistVideoIds.has(item.id)" class="mr-1 px-1 py-px rounded bg-emerald-500/20 text-emerald-300 font-bold">✓ 已在目前的清單</span>{{ item.channelTitle }}
+              </p>
             </div>
 
             <div class="flex flex-col gap-1.5 self-center shrink-0">
@@ -152,6 +154,9 @@ defineEmits(['loadVideo', 'playNext', 'pick'])
 
 const youtubeStore = useYoutubeDataStore()
 const { searchResults, popularVideos } = storeToRefs(youtubeStore)
+
+// 目前載入的清單裡有的影片，搜尋結果標上「已在目前的清單」
+const playlistVideoIds = computed(() => new Set(youtubeStore.snippetData.map((song) => song.snippet.resourceId.videoId)))
 
 const addDialog = ref(null)
 const keyword = ref('')

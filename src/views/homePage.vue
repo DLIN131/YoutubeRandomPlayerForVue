@@ -163,6 +163,22 @@
             </div>
           </router-link>
           <router-link
+            to="/foryou"
+            @click="isMobileMenuOpen = false"
+            :class="[
+              'col-span-2 p-4 rounded-2xl border flex items-center gap-3 transition-all duration-200 active:scale-95',
+              $route.path === '/foryou'
+                ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300 shadow-xl shadow-indigo-500/10'
+                : 'bg-white/5 border-white/5 text-gray-300 hover:bg-white/10 hover:border-white/10'
+            ]"
+          >
+            <el-icon size="24"><MagicStick /></el-icon>
+            <div>
+              <span class="font-bold text-sm block">For You</span>
+              <span class="text-[10px] text-gray-400">每日推薦、智慧清單、不想聽的歌</span>
+            </div>
+          </router-link>
+          <router-link
             to="/history"
             @click="isMobileMenuOpen = false"
             :class="[
@@ -383,6 +399,10 @@
               <el-menu-item index="/vtuber" class="menu-item-modern">
                 <el-icon><Microphone /></el-icon>
                 <span>VTuber Songs</span>
+              </el-menu-item>
+              <el-menu-item index="/foryou" class="menu-item-modern">
+                <el-icon><MagicStick /></el-icon>
+                <span>For You</span>
               </el-menu-item>
               <el-menu-item index="/history" class="menu-item-modern">
                 <el-icon><DataLine /></el-icon>
@@ -667,7 +687,7 @@ import { backgroundImage } from '../utils/appBackground'
 import {
   House, Download, Expand, Fold, List, CaretBottom,
   Loading, Close, VideoPlay, Connection,
-  Refresh, SwitchButton, Upload, Clock, Headset, Microphone, DataLine, Setting, CopyDocument
+  Refresh, SwitchButton, Upload, Clock, Headset, Microphone, DataLine, Setting, CopyDocument, MagicStick
 } from '@element-plus/icons-vue'
 import { useYoutubeDataStore, useUserStore, usePlaylistStore, useSettingsStore } from '../stores'
 import { requestYoutubeToken } from '../utils/youtubeAuth'

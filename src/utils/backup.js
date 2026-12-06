@@ -16,6 +16,8 @@ const KEYS = [
   'playbackSession_v1',
   'animePicks_v1',
   'failedVideos_v1',
+  'hiddenSongs_v1',
+  'dailyMix_v1',
   'settings',
   'data'
 ]

@@ -47,13 +47,41 @@ export const removePick = (videoId) => {
   save()
 }
 
-// 一首一首加入；成功或清單裡已經有的從已選移除，失敗的留著
-export const addPicksToPlaylist = async (playlistId, addOne, onProgress) => {
+const CHECK_CONCURRENCY = 6
+
+// 1. 先查每首是否已在清單（每首一個小請求，6 首同時查；目前開著的清單直接用本機資料）
+// 2. 不在清單的再一首一首加入（YouTube 同時寫入同一個清單容易失敗）
+// 成功或清單裡已經有的從已選移除，失敗的留著
+// check(pick) → true / false / null（查不到）；add(pick, checked) → true / 'exists' / false
+export const addPicksToPlaylist = async ({ check, add }, onProgress) => {
   const result = { added: 0, existed: 0, failed: 0 }
   const queue = [...picks]
+  const total = queue.length
+  let done = 0
+  const step = () => onProgress?.(++done, total)
+
+  const status = new Array(total)
+  let next = 0
+  const worker = async () => {
+    while (next < total) {
+      const index = next++
+      status[index] = await check(queue[index])
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CHECK_CONCURRENCY, total) }, worker))
+
   for (const [index, pick] of queue.entries()) {
-    onProgress?.(index + 1, queue.length)
-    const outcome = await addOne(pick, playlistId)
+    if (status[index] === true) {
+      result.existed += 1
+      removePick(pick.videoId)
+      step()
+    }
+  }
+  for (const [index, pick] of queue.entries()) {
+    if (status[index] === true) continue
+    // 查詢失敗（null）時讓 add 自己再查一次
+    const outcome = await add(pick, status[index] === false)
+    step()
     if (outcome === 'exists') {
       result.existed += 1
       removePick(pick.videoId)

@@ -127,6 +127,11 @@
                   <span class="text-xs font-semibold text-gray-200 group-hover:text-indigo-300">{{ theme.title }}</span>
                   <span v-if="theme.artists" class="text-[11px] text-gray-500"> — {{ theme.artists }}</span>
                   <span v-if="pickedThemeIds.has(theme.id)" class="ml-1.5 px-1.5 py-px rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">已選</span>
+                  <span
+                    v-if="themeMatches.get(theme.id)"
+                    class="block text-[10px] text-emerald-300/90 truncate mt-0.5"
+                    :title="`目前的清單裡已經有：${themeMatches.get(theme.id).snippet.title}`"
+                  >✓ 清單裡有：{{ themeMatches.get(theme.id).snippet.title }}</span>
                 </span>
                 <el-icon class="shrink-0 self-center text-gray-600 group-hover:text-indigo-400"><Search /></el-icon>
               </button>
@@ -178,6 +183,9 @@
           </button>
         </div>
 
+        <p v-if="activeThemeMatch" class="shrink-0 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/20 text-xs text-emerald-200">
+          ✓ 目前的清單裡可能已經有這首：<span class="font-semibold select-text">{{ activeThemeMatch.snippet.title }}</span>
+        </p>
         <div class="h-56 lg:h-auto lg:flex-1 min-h-0">
           <youtubeSearch
             ref="searchRef"
@@ -209,6 +217,10 @@ import youtubePlayer from '../components/youtubePlayer.vue'
 import youtubeSearch from '../components/youtubeSearch.vue'
 import songPicksDialog from '../components/songPicksDialog.vue'
 import { picks, pickedIds, pickedThemeIds, togglePick } from '../utils/songPicks'
+import { createPlaylistMatcher } from '../utils/playlistMatch'
+import { useYoutubeDataStore } from '../stores'
+import { ElMessage } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 const cache = new Map()
 const lastSelection = { year: null, season: null }
 let cachedYears = null
@@ -256,6 +268,7 @@ const toTheme = (theme) => {
     title: title || '(untitled)',
     romaji: theme.song?.title?.romaji ?? '',
     artists: artists.join(', '),
+    artistList: artists,
     // YouTube 搜尋用：歌名加歌手，沒有歌名時不提供
     query: title ? [title, artists[0]].filter(Boolean).join(' ') : ''
   }
@@ -272,7 +285,11 @@ const toAnime = (anime) => {
     english: anime.title?.english ?? '',
     siteUrl: anime.siteUrl,
     cover: cover?.link ?? '',
-    themes: (anime.animethemes ?? []).map(toTheme)
+    // context：比對清單時，標題裡有動畫名也算對上
+    themes: (anime.animethemes ?? []).map((theme) => ({
+      ...toTheme(theme),
+      context: [anime.title?.native, anime.title?.romaji, anime.title?.english].filter(Boolean)
+    }))
   }
 }
 
@@ -314,6 +331,32 @@ const filteredAnime = computed(() => {
 
 const themeCount = computed(() => filteredAnime.value.reduce((sum, anime) => sum + anime.themes.length, 0))
 
+// ---- 目前清單裡已經有的歌 ----
+const youtubeStore = useYoutubeDataStore()
+const matcher = computed(() => createPlaylistMatcher(youtubeStore.snippetData))
+const matchTheme = (theme) => matcher.value.isEmpty || theme.title === '(untitled)'
+  ? null
+  : matcher.value.bySongTitle([theme.title, theme.romaji], { artists: theme.artistList, context: theme.context })
+// 這一季每首 OP/ED → 清單裡對應的歌
+const themeMatches = computed(() => {
+  const matches = new Map()
+  for (const anime of animeList.value) {
+    for (const theme of anime.themes) {
+      const song = matchTheme(theme)
+      if (song) matches.set(theme.id, song)
+    }
+  }
+  return matches
+})
+const activeThemeMatch = computed(() => (activeThemeId.value ? themeMatches.value.get(activeThemeId.value) : null))
+
+// 選取的歌清單裡已經有時提醒（還是可以選）
+const warnIfInPlaylist = (videoId, picked) => {
+  if (!picked) return
+  const song = matcher.value.byVideoId(videoId) || activeThemeMatch.value
+  if (song) ElMessage.warning(`目前的清單裡已經有「${song.snippet.title}」`)
+}
+
 const searchOnYoutube = (theme) => {
   if (!theme.query) return
   activeThemeId.value = theme.id
@@ -334,21 +377,23 @@ const picksDialog = ref(null)
 const playingThumbnail = ref('')
 
 const onPick = (item) => {
-  togglePick({
+  const picked = togglePick({
     videoId: item.id,
     title: item.snippet.title,
     thumbnail: item.snippet.thumbnails?.medium?.url || '',
     themeId: activeThemeId.value
   })
+  warnIfInPlaylist(item.id, picked)
 }
 
 const pickPlaying = () => {
-  togglePick({
+  const picked = togglePick({
     videoId: playingVideoId.value,
     title: playingTitle.value,
     thumbnail: playingThumbnail.value,
     themeId: activeThemeId.value
   })
+  warnIfInPlaylist(playingVideoId.value, picked)
 }
 
 const previewPick = (pick) => {

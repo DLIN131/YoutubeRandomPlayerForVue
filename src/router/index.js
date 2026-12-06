@@ -23,6 +23,10 @@ const router = createRouter({
           component: () => import('../views/vtuberSongsPage.vue')
         }, // VTuber songs page
         {
+          path: 'foryou',
+          component: () => import('../views/forYouPage.vue')
+        }, // daily recommendations, smart playlists, hidden songs
+        {
           path: 'history',
           component: () => import('../views/historyPage.vue')
         }, // play history, most played and listening recap

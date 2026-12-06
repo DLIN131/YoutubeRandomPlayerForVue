@@ -24,6 +24,13 @@
             </span>
             <input v-model="settings.skipSegments" type="checkbox" role="switch" class="switch">
           </label>
+          <label class="setting-row">
+            <span class="min-w-0">
+              <span class="setting-name">清單播完後自動播放相似歌曲</span>
+              <span class="setting-desc">「不循環」模式播完清單，或單獨播一首歌時，接著用 YouTube 合輯一直播相似的歌（不花 quota）</span>
+            </span>
+            <input v-model="settings.autoplayRadio" type="checkbox" role="switch" class="switch">
+          </label>
         </div>
       </section>
 
@@ -130,7 +137,7 @@
       <section class="card">
         <h3 class="card-title">備份與還原</h3>
         <p class="text-sm text-gray-400 mb-3">
-          把播放記錄、設定、Quick History、上次播放位置、歌詞選擇、已選 OP/ED、各清單的本機資料與背景圖存成一個檔案，換電腦或清掉瀏覽器資料後可以還原。不含 Google 登入。
+          把播放記錄、設定、Quick History、上次播放位置、歌詞選擇、已選 OP/ED、不想聽的歌、各清單的本機資料與背景圖存成一個檔案，換電腦或清掉瀏覽器資料後可以還原。不含 Google 登入。
         </p>
         <div class="flex flex-wrap gap-2">
           <button class="btn-primary" :disabled="exporting" @click="doExport">

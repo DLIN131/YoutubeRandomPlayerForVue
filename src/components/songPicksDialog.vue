@@ -13,7 +13,12 @@
       <li v-for="pick in picks" :key="pick.videoId" class="pick-row">
         <button class="flex items-center gap-3 min-w-0 flex-1 text-left" :title="`試聽 ${pick.title}`" @click="$emit('preview', pick)">
           <img :src="pick.thumbnail || `https://i.ytimg.com/vi/${pick.videoId}/mqdefault.jpg`" alt="" class="w-16 h-9 rounded-md object-cover bg-white/5 shrink-0">
-          <span class="text-[13px] font-semibold text-gray-100 line-clamp-2 leading-snug">{{ pick.title }}</span>
+          <span class="min-w-0">
+            <span class="block text-[13px] font-semibold text-gray-100 line-clamp-2 leading-snug">{{ pick.title }}</span>
+            <span v-if="duplicateOf(pick)" class="block text-[10px] text-amber-300/90 truncate mt-0.5" :title="duplicateOf(pick).snippet.title">
+              {{ duplicateOf(pick).snippet.resourceId.videoId === pick.videoId ? '已在目前的清單' : `可能重複：${duplicateOf(pick).snippet.title}` }}
+            </span>
+          </span>
         </button>
         <button class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center text-gray-400 hover:bg-red-500 hover:text-white" :aria-label="`Remove ${pick.title}`" :disabled="adding" @click="removePick(pick.videoId)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
@@ -54,7 +59,9 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
+import { createPlaylistMatcher } from '../utils/playlistMatch'
+import { guessFromTitle } from '../utils/lyrics'
 import { ElMessage } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
 import { useYoutubeDataStore, useUserStore } from '../stores'
@@ -65,6 +72,22 @@ defineEmits(['preview'])
 
 const youtubeStore = useYoutubeDataStore()
 const userStore = useUserStore()
+
+// 已選的歌在目前清單裡已經有（同一支影片，或標題看起來是同一首）
+const matcher = computed(() => createPlaylistMatcher(youtubeStore.snippetData))
+const duplicates = computed(() => {
+  const map = new Map()
+  for (const pick of picks) {
+    let song = matcher.value.byVideoId(pick.videoId)
+    if (!song) {
+      const guess = guessFromTitle(pick.title)
+      if (guess.song) song = matcher.value.bySongTitle([guess.song], { artists: guess.artist ? [guess.artist] : [] })
+    }
+    if (song) map.set(pick.videoId, song)
+  }
+  return map
+})
+const duplicateOf = (pick) => duplicates.value.get(pick.videoId)
 
 const visible = ref(false)
 const adding = ref(false)
@@ -104,9 +127,14 @@ const addAll = async () => {
   }
   adding.value = true
   try {
+    const playlistId = target.value
+    progress.done = 0
+    progress.total = picks.length
     const result = await addPicksToPlaylist(
-      target.value,
-      (pick, playlistId) => youtubeStore.addVideoToPlaylist({ id: pick.videoId }, playlistId, { silent: true }),
+      {
+        check: (pick) => youtubeStore.isVideoInPlaylist(playlistId, pick.videoId),
+        add: (pick, checked) => youtubeStore.addVideoToPlaylist({ id: pick.videoId }, playlistId, { silent: true, checked })
+      },
       (done, total) => {
         progress.done = done
         progress.total = total

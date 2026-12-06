@@ -67,11 +67,11 @@
         <!-- Now playing + controls -->
         <div v-if="isPrepare" id="controlArea" class="control-card w-full p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
           <div class="min-w-0">
-            <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300/90 tabular-nums">
-              Now playing<span v-if="queuePositionLabel" class="text-gray-500"> · {{ queuePositionLabel }}</span>
-            </p>
-            <div class="mt-1 flex items-start gap-2">
-              <h2 class="flex-1 min-w-0 text-lg sm:text-xl font-bold text-white leading-snug line-clamp-2 select-text" :title="title">{{ title }}</h2>
+            <div class="flex items-center justify-between gap-2">
+              <p class="min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300/90 tabular-nums">
+                Now playing<span v-if="queuePositionLabel" class="text-gray-500"> · {{ queuePositionLabel }}</span>
+              </p>
+              <div class="flex items-center gap-1 shrink-0">
               <button
                 v-if="!audioTrack"
                 :class="['copy-btn', { 'is-on': settings.showLyrics }]"
@@ -109,9 +109,39 @@
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
+              <!-- 加入 YouTube 播放清單；電台播放時亮起，方便收藏喜歡的歌 -->
+              <button
+                v-if="!audioTrack"
+                :class="['copy-btn', { 'is-on': radioSeed }]"
+                aria-label="Add this song to a YouTube playlist"
+                title="加入 YouTube 播放清單"
+                @click="addToPlaylist(currentItem)"
+              >
+                <uiIcon name="listPlus" :size="16" />
+              </button>
+              <el-dropdown v-if="!audioTrack" trigger="click" @command="onMoreCommand">
+                <button class="copy-btn" aria-label="More options" title="更多">
+                  <uiIcon name="more" :size="16" />
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="radio">以這首開電台</el-dropdown-item>
+                    <el-dropdown-item v-if="radioSeed" command="stopRadio">關閉電台</el-dropdown-item>
+                    <el-dropdown-item command="add">加入 YouTube 播放清單</el-dropdown-item>
+                    <el-dropdown-item command="hide" divided>{{ hiddenIds.has(videoId) ? '恢復播放這首' : '不想聽這首' }}</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              </div>
             </div>
+            <h2 class="mt-1.5 text-lg sm:text-xl font-bold text-white leading-snug line-clamp-2 select-text" :title="title">{{ title }}</h2>
             <!-- 睡眠定時、跳過片段的狀態 -->
-            <div v-if="sleepActive || activeSegments.length" class="mt-2 flex flex-wrap gap-2">
+            <div v-if="radioSeed || sleepActive || activeSegments.length" class="mt-2 flex flex-wrap gap-2">
+              <span v-if="radioSeed" class="status-chip max-w-full" :title="`「${radioSeed.snippet.title}」電台：接下來一直播放相似的歌`">
+                <uiIcon name="radio" :size="13" class="shrink-0" />
+                <span class="truncate">「{{ radioSeed.snippet.title }}」電台</span>
+                <button class="status-chip-x" aria-label="Stop radio" @click="stopRadio(true)"><uiIcon name="x" :size="12" /></button>
+              </span>
               <span v-if="sleepActive" class="status-chip">
                 <uiIcon name="moon" :size="13" />
                 <span class="tabular-nums">{{ sleepText }}</span>
@@ -290,10 +320,14 @@
           <!-- 接下來播放：插隊的歌，播完接回清單原本的位置 -->
           <div v-if="upNext.length > 0" class="up-next shrink-0 mb-3">
             <div class="flex items-center justify-between px-1 mb-2">
-              <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-300">
+              <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-300 min-w-0 truncate">
                 Up next <span class="text-gray-500 tabular-nums">· {{ upNext.length }}</span>
+                <span v-if="radioSeed" class="normal-case tracking-normal font-semibold text-gray-400"> · 電台</span>
               </p>
-              <button class="text-[11px] font-semibold text-gray-400 hover:text-white" @click="clearUpNext">Clear</button>
+              <div class="flex items-center gap-3 shrink-0">
+                <button v-if="radioSeed" class="text-[11px] font-semibold text-gray-400 hover:text-white" @click="stopRadio(true)">Stop radio</button>
+                <button class="text-[11px] font-semibold text-gray-400 hover:text-white" @click="clearUpNext">Clear</button>
+              </div>
             </div>
             <ol class="up-next-list">
               <li v-for="(item, index) in upNext" :key="`${item.id}-${index}`" class="up-next-item">
@@ -302,6 +336,7 @@
                   <img :src="item.snippet.thumbnails.medium.url" alt="" class="w-12 h-7 rounded object-cover shrink-0 bg-white/5">
                   <span class="text-xs font-semibold text-gray-100 truncate">{{ item.snippet.title }}</span>
                 </button>
+                <button class="mini-icon" title="加入 YouTube 播放清單" :aria-label="`Add ${item.snippet.title} to a YouTube playlist`" @click="addToPlaylist(item)"><uiIcon name="listPlus" :size="14" /></button>
                 <button class="mini-icon" :disabled="index === 0" aria-label="Move up" @click="moveUpNext(index, -1)"><uiIcon name="arrowUp" :size="14" /></button>
                 <button class="mini-icon" :disabled="index === upNext.length - 1" aria-label="Move down" @click="moveUpNext(index, 1)"><uiIcon name="arrowDown" :size="14" /></button>
                 <button class="mini-icon hover:!text-red-300" aria-label="Remove from up next" @click="removeUpNext(index)"><uiIcon name="x" :size="14" /></button>
@@ -351,6 +386,7 @@
                     <p class="text-[11px] text-gray-500 mt-1 tabular-nums">
                       #{{ index + 1 }}
                       <span v-if="upNextIds.has(item.id)" class="ml-1.5 px-1.5 py-px rounded bg-indigo-500/20 text-indigo-200 font-semibold">Up next</span>
+                      <span v-if="hiddenIds.has(item.snippet.resourceId.videoId)" class="ml-1.5 px-1.5 py-px rounded bg-white/10 text-gray-400 font-semibold" title="不會自動播放，自己點還是可以播">不想聽</span>
                     </p>
                   </div>
 
@@ -371,6 +407,14 @@
                     >
                       <el-icon size="14" v-if="!isDownloading[index]"><Download /></el-icon>
                       <el-icon size="14" v-else class="is-loading"><Loading /></el-icon>
+                    </button>
+                    <button
+                      @click.stop="toggleHidden(item)"
+                      :class="['item-action', { 'is-on': hiddenIds.has(item.snippet.resourceId.videoId) }]"
+                      :aria-label="hiddenIds.has(item.snippet.resourceId.videoId) ? `Play ${item.snippet.title} automatically again` : `Don't play ${item.snippet.title} automatically`"
+                      :title="hiddenIds.has(item.snippet.resourceId.videoId) ? '恢復播放這首' : '不想聽這首（不會自動播放，不會從 YouTube 刪除）'"
+                    >
+                      <uiIcon name="eyeOff" :size="14" />
                     </button>
                     <button
                       @click.stop="deleteVideo(item.id)"
@@ -429,6 +473,7 @@
     </transition>
 
     <searchCard v-if="isSearching" @handleClose="showSearching(false)" @loadVideo="loadVideo" :dataArr="snippetData" />
+    <addToPlaylistDialog ref="addDialog" />
 
     <!-- 手機版：打開清單的按鈕 -->
     <button
@@ -470,6 +515,9 @@ import { registerPlayer } from '../utils/playerBus'
 import { loadSession, saveSession } from '../utils/playbackSession'
 import { tracker, smartShuffle } from '../utils/playHistory'
 import { recordFailure } from '../utils/failedVideos'
+import { hiddenIds, isHidden, hideSong, unhideSong } from '../utils/hiddenSongs'
+import { relatedTo, toRadioItem } from '../utils/relatedSongs'
+import addToPlaylistDialog from '../components/addToPlaylistDialog.vue'
 import { ref, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import youtubePlayer from '../components/youtubePlayer.vue'
 import audioPlayer from '../components/audioPlayer.vue'
@@ -535,6 +583,7 @@ const playSongFromList = (song) => {
 const playFromUpNext = (index) => {
   const item = upNext.value[index]
   removeUpNext(index)
+  keepRadio = true
   loadVideo(item, -1)
 }
 
@@ -690,11 +739,16 @@ const playExploreTracks = (tracks, index) => {
 
 // 這次換歌是不是自動的（播完、無法播放）；手動換歌才可能記為「跳過」
 let nextChangeIsAuto = false
+// 這次換歌是「下一首播放」輪到的歌，不要關掉電台
+let keepRadio = false
 
 const loadVideo = async (item, index) => {
   if (!item) return
   tracker.end(!nextChangeIsAuto)
   nextChangeIsAuto = false
+  // 自己點了別的歌（不是電台排的、也不是「下一首播放」輪到的）就關掉電台
+  if (radioSeed.value && !item.radio && !keepRadio) stopRadio()
+  keepRadio = false
   const isAudio = item.source === 'audius'
   if (!isAudio) exploreQueue.value = []
   audioTrack.value = isAudio ? item : null
@@ -709,6 +763,7 @@ const loadVideo = async (item, index) => {
   videoId.value = item.snippet.resourceId.videoId
   tracker.start(isAudio ? null : videoId.value, item.snippet.title)
   loadSegments(isAudio ? '' : videoId.value)
+  if (radioSeed.value && item.radio) topUpRadio(item)
 
   if (index !== -1) {
     changeIsPlayingItemBg(index)
@@ -749,23 +804,145 @@ const stepExplore = (step) => {
 
 // 下一首：先播「接下來播放」，再回到清單。auto 表示是歌曲播完自動換的，
 // 「不循環」模式下播完清單最後一首就停；按下一首按鈕則一律往下。
+// 「不想聽這首」的歌不會自動播到（自己點還是可以播）
+// 清單播完（不循環）或單獨播一首歌播完時，開著「自動播放相似歌曲」就接著開電台
 const advance = (auto) => {
   nextChangeIsAuto = auto
-  if (upNext.value.length > 0) {
+  while (upNext.value.length > 0) {
     const [item, ...rest] = upNext.value
     upNext.value = rest
+    if (isHidden(item.snippet.resourceId.videoId)) continue
+    keepRadio = true
     loadVideo(item, -1)
     return
   }
   if (audioTrack.value && exploreQueue.value.length > 0) return stepExplore(1)
-  const atEnd = next.value.nextIndex > snippetData.value.length - 1
-  if (auto && atEnd && settings.repeatMode === 'off') {
-    isPlaying.value = false
-    ElMessage.info('已播完清單')
+  const songs = snippetData.value
+  const playable = (index) => !isHidden(songs[index].snippet.resourceId.videoId)
+  let nextIdx = Math.max(next.value.nextIndex, 0)
+  while (nextIdx < songs.length && !playable(nextIdx)) nextIdx++
+  const atEnd = nextIdx > songs.length - 1
+  if (atEnd && (songs.length === 0 || (auto && settings.repeatMode === 'off'))) {
+    if (settings.autoplayRadio && currentItem.value && !audioTrack.value) {
+      continueWithRadio(currentItem.value)
+      return
+    }
+    if (auto) {
+      isPlaying.value = false
+      ElMessage.info('已播完清單')
+    }
     return
   }
-  const nextIdx = atEnd ? 0 : next.value.nextIndex
-  loadVideo(snippetData.value[nextIdx], nextIdx)
+  if (atEnd) {
+    nextIdx = 0
+    while (nextIdx < songs.length && !playable(nextIdx)) nextIdx++
+    if (nextIdx >= songs.length) return
+  }
+  loadVideo(songs[nextIdx], nextIdx)
+}
+
+// ---- 電台：一直播放和某首歌相似的歌 ----
+// 相似的歌來自 YouTube 的合輯（utils/relatedSongs.js），排在「下一首播放」，快播完時自動補
+const radioSeed = ref(null)
+const radioSeen = new Set()
+let toppingUp = false
+let radioRun = 0
+
+const videoIdOf = (item) => item.snippet.resourceId.videoId
+
+const moreRadioSongs = async (from) => {
+  const songs = await relatedTo(videoIdOf(from))
+  return songs
+    .filter((song) => !isHidden(song.videoId) && !radioSeen.has(song.videoId))
+    .slice(0, 25)
+    .map((song) => {
+      radioSeen.add(song.videoId)
+      return toRadioItem(song)
+    })
+}
+
+// play：馬上播這首（否則只排好相似的歌）。找不到相似的歌回傳 false
+const startRadio = async (seed, { play = true, message } = {}) => {
+  const run = ++radioRun
+  radioSeen.clear()
+  radioSeen.add(videoIdOf(seed))
+  const loading = ElMessage({ message: `正在找和「${seed.snippet.title}」相似的歌…`, duration: 0 })
+  let songs = []
+  try {
+    songs = await moreRadioSongs(seed)
+  } finally {
+    loading.close()
+  }
+  if (run !== radioRun) return false
+  if (songs.length === 0) {
+    ElMessage.warning(`找不到和「${seed.snippet.title}」相似的歌，請確認網路後再試`)
+    return false
+  }
+  // 電台排的歌取代原本電台的歌；自己排的「下一首播放」留在電台的歌前面
+  upNext.value = [...upNext.value.filter((item) => !item.radio), ...songs]
+  radioSeed.value = { ...seed, radio: true }
+  ElMessage.success(message || `已開啟「${seed.snippet.title}」電台`)
+  if (play) loadVideo(radioSeed.value, -1)
+  return true
+}
+
+const stopRadio = (notify = false) => {
+  radioRun++
+  radioSeed.value = null
+  upNext.value = upNext.value.filter((item) => !item.radio)
+  if (notify) ElMessage.info('已關閉電台，回到原本的清單')
+}
+
+// 電台的歌快播完時再補一批（從正在播的這首找）
+const topUpRadio = async (from) => {
+  if (!radioSeed.value || toppingUp || upNext.value.filter((item) => item.radio).length >= 5) return
+  toppingUp = true
+  const run = radioRun
+  try {
+    const songs = await moreRadioSongs(from)
+    if (run === radioRun && radioSeed.value && songs.length) upNext.value = [...upNext.value, ...songs]
+  } finally {
+    toppingUp = false
+  }
+}
+
+const continueWithRadio = async (from) => {
+  const started = await startRadio(from, {
+    play: false,
+    message: `清單播完了，接著播放和「${from.snippet.title}」相似的歌`
+  })
+  if (started) advance(true)
+  else isPlaying.value = false
+}
+
+// ---- 不想聽這首 ----
+const hideItem = (item) => {
+  const id = videoIdOf(item)
+  hideSong({ videoId: id, title: item.snippet.title, thumbnail: item.snippet.thumbnails?.medium?.url || '' })
+  upNext.value = upNext.value.filter((song) => videoIdOf(song) !== id)
+  ElMessage.success(`之後不會自動播放「${item.snippet.title}」（可在「為你推薦」恢復）`)
+  if (id === videoId.value && !audioTrack.value) advance(false)
+}
+
+const unhideItem = (item) => {
+  unhideSong(videoIdOf(item))
+  ElMessage.success(`「${item.snippet.title}」會再自動播放了`)
+}
+
+const toggleHidden = (item) => (isHidden(videoIdOf(item)) ? unhideItem(item) : hideItem(item))
+
+// ---- 加入 YouTube 播放清單（正在播的歌、下一首播放裡的歌）----
+const addDialog = ref(null)
+const addToPlaylist = (item) => addDialog.value?.open({ ...item, id: videoIdOf(item) })
+
+// 正在播的歌的「更多」選單
+const onMoreCommand = (command) => {
+  const item = currentItem.value
+  if (!item) return
+  if (command === 'radio') startRadio(item, { play: false })
+  else if (command === 'stopRadio') stopRadio(true)
+  else if (command === 'add') addToPlaylist(item)
+  else if (command === 'hide') toggleHidden(item)
 }
 
 const changeToNext = () => advance(false)
@@ -1285,9 +1462,12 @@ onMounted(() => {
     // 一次播一批（好久沒聽）：第一首馬上播，其餘排在「下一首播放」最前面，播完接回清單
     playAll: (items) => {
       if (!items.length) return
+      if (radioSeed.value) stopRadio()
       upNext.value = [...items.slice(1), ...upNext.value]
       loadVideo(items[0], -1)
     },
+    startRadio: (item) => startRadio(item),
+    hide: hideItem,
     // 混合播放：從頭重新隨機
     shuffleAll: () => {
       clickIndex.value = -1
@@ -1546,6 +1726,10 @@ input[type='range'] {
 
 .item-action.is-busy {
   @apply bg-emerald-500 text-white;
+}
+
+.item-action.is-on {
+  @apply bg-amber-500/20 text-amber-200;
 }
 
 /* 有滑鼠的裝置：滑過或鍵盤聚焦才顯示；觸控裝置一直顯示 */

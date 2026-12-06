@@ -29,6 +29,8 @@ const toQueueItem = (item) => {
   if (title === 'Deleted video' || title === 'Private video' || !videoId) return null
   return {
     id: item.id,
+    // 加入清單的時間（「最近加入的歌」用）
+    addedAt: item.snippet.publishedAt || null,
     snippet: {
       position: item.snippet.position,
       resourceId: {
@@ -448,17 +450,30 @@ export const useYoutubeDataStore = defineStore('data', () => {
     }
   }
 
+  // 影片是否已在清單裡：目前開著的清單、本機已經有的直接回答，其他的問 YouTube（只查這一支）
+  // 回傳 true / false；查詢失敗回傳 null
+  const isVideoInPlaylist = async (playlistId, videoId) => {
+    if (playlistId === currentPlaylistId.value &&
+      snippetData.value.some((song) => song.snippet.resourceId.videoId === videoId)) return true
+    try {
+      const res = await checkVideoInPlaylist(playlistId, videoId)
+      return (res.data?.items?.length ?? 0) > 0
+    } catch (error) {
+      console.error('Check playlist item failed', error)
+      return null
+    }
+  }
+
   // silent：批次加入時不要每首都跳出 alert
-  const addVideoToPlaylist = async (item, targetId, { silent = false } = {}) => {
+  // checked：呼叫前已經確認過不在清單裡（批次加入先一起查過），不用再查
+  const addVideoToPlaylist = async (item, targetId, { silent = false, checked = false } = {}) => {
     const playlistId = targetId || currentPlaylistId.value
     if (!playlistId) {
       return false
     }
 
     try {
-      // ALWAYS perform cloud-side duplicate check
-      const checkRes = await checkVideoInPlaylist(playlistId, item.id)
-      if (checkRes.data && checkRes.data.items.length > 0) {
+      if (!checked && await isVideoInPlaylist(playlistId, item.id)) {
         return 'exists'
       }
 
@@ -468,6 +483,7 @@ export const useYoutubeDataStore = defineStore('data', () => {
         // Add to local state (Queue)
         const newItem = {
           id: res.data.id,
+          addedAt: res.data.snippet.publishedAt || new Date().toISOString(),
           snippet: {
             position: 0,
             title: res.data.snippet.title,
@@ -616,6 +632,7 @@ export const useYoutubeDataStore = defineStore('data', () => {
     getPopularMusic,
     currentPlaylistId,
     addVideoToPlaylist,
+    isVideoInPlaylist,
     loadMix,
     getSkippedIds,
     removeSkippedItems
