@@ -718,12 +718,17 @@ const isFetchingMyPlaylist = ref(false)
 // mode: 'auto'（有本機快取就只更新新歌，沒有就完整載入）、'update'、'full'
 const loadPlaylist = async (id, mode = 'auto') => {
   if (!id) return
+  // 上一個清單還在載入：同時載兩個清單會互相蓋掉
+  if (isLoading.value || useYoutubeData.isFetching) {
+    ElMessage.info('清單還在載入中，請稍候')
+    return
+  }
   isLoading.value = true
   try {
     if (mode === 'full') {
       const ok = await useYoutubeData.getSnippetData(id)
       if (!ok) return
-      await useYoutubeData.getListName(id)
+      await useYoutubeData.getListName(id, { refresh: true })
       ElMessage.success(`已載入 ${useYoutubeData.snippetData.length} 首歌曲`)
       return
     }
@@ -837,9 +842,8 @@ const handleGoogleYoutubeLogin = async () => {
   }
 }
 
-const handleSelectMyPlaylist = (selectedListId) => {
-  listId.value = selectedListId
-}
+// 點了 My YouTube 的清單：直接載入（和手機版一樣），不用再按一次 Load
+const handleSelectMyPlaylist = (selectedListId) => handleCommand(selectedListId)
 
 const handlefetchPlaylist = async (listname) => {
   isfetch.value = true

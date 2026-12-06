@@ -60,19 +60,19 @@
           </h3>
 
           <button
-            @click.stop="download(item)"
+            @click.stop="downloadMp3(item)"
             :class="[
               'w-full h-10 flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors duration-150',
-              isDownloading[item.id]
+              isDownloading(item.snippet.resourceId.videoId)
                 ? 'bg-emerald-500 text-white cursor-wait'
                 : 'bg-white/5 text-gray-200 hover:bg-indigo-500 hover:text-white'
             ]"
-            :disabled="isDownloading[item.id]"
+            :disabled="isDownloading(item.snippet.resourceId.videoId)"
             :aria-label="`Download ${item.snippet.title} as MP3`"
           >
-            <el-icon v-if="!isDownloading[item.id]"><Download /></el-icon>
+            <el-icon v-if="!isDownloading(item.snippet.resourceId.videoId)"><Download /></el-icon>
             <el-icon v-else class="is-loading"><Loading /></el-icon>
-            <span>{{ isDownloading[item.id] ? 'Downloading…' : 'Download MP3' }}</span>
+            <span>{{ isDownloading(item.snippet.resourceId.videoId) ? 'Downloading…' : 'Download MP3' }}</span>
           </button>
         </div>
       </div>
@@ -84,14 +84,13 @@
 
 <script setup>
 import { useYoutubeDataStore } from '../stores'
-import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { downloadData } from '../api/downloadData'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { downloadMp3, isDownloadingVideo } from '../utils/downloadMp3'
 import { Download, Search, Loading } from '@element-plus/icons-vue'
 
 const PAGE_SIZE = 60
 
 const useYoutubeData = useYoutubeDataStore()
-const isDownloading = reactive({})
 const inputValue = ref('')
 const renderCount = ref(PAGE_SIZE)
 const scrollRef = ref(null)
@@ -128,25 +127,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => observer?.disconnect())
 
-const download = async (item) => {
-  try {
-    isDownloading[item.id] = true
-    const res = await downloadData(item.snippet.resourceId.videoId)
-    const blob = await res.blob()
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${item.snippet.title}.mp3`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  } catch (err) {
-    console.error('Download error:', err)
-  } finally {
-    isDownloading[item.id] = false
-  }
-}
+const isDownloading = isDownloadingVideo
 </script>
 
 <style scoped>

@@ -14,6 +14,12 @@ import { useUserStore } from './user'
 import { ref } from 'vue'
 import { API_KEY } from '../../config/env'
 import { loadPlaylistCache, savePlaylistCache } from '../../utils/playlistCache'
+import { createTtlCache, normalizeQuery } from '../../utils/apiCache'
+
+// 搜尋一次 100 quota：同一個關鍵字一天內再搜直接用上次的結果
+const searchCache = createTtlCache('search', { ttl: 24 * 3600 * 1000, max: 60 })
+// 熱門音樂一次 1 quota，排行變化不快，6 小時內共用
+const popularCache = createTtlCache('popular', { ttl: 6 * 3600 * 1000, max: 3 })
 // user module token and setToken removeToken
 
 // 混合清單的 id：'mix:' 加上各清單 id
@@ -313,9 +319,20 @@ export const useYoutubeDataStore = defineStore('data', () => {
     }
   }
 
-  const getListName = async (listId) => {
+  // refresh：已經知道名字也重新問 YouTube（完整載入時，清單可能改過名字）
+  const getListName = async (listId, { refresh = false } = {}) => {
     // 混合清單的名字由 loadMix 設定
     if (isMixId(listId)) return
+    // 已經記得的清單名字直接用，不再花 quota
+    const known = listNameData.value.find((item) => item.value === listId)?.name ||
+      myPlaylistData.value.find((item) => item.value === listId)?.name
+    if (known && !refresh) {
+      currentListName.value = known
+      if (!listNameData.value.some((item) => item.value === listId)) {
+        listNameData.value.push({ name: known, value: listId })
+      }
+      return
+    }
     const params = ref({
       part: 'snippet',
       id: listId,
@@ -323,19 +340,14 @@ export const useYoutubeDataStore = defineStore('data', () => {
     })
     try {
       const res = await fetchPlayListName('/playlists', params.value)
-      const listIdData = {
-        name: res.data.items[0].snippet.title,
-        value: listId
-      }
-      currentListName.value = listIdData.name // 儲存最近的一次清單名字資料
-      let isExist = false
-      listNameData.value.forEach((item) => {
-        if (item.value === listIdData.value) {
-          isExist = true
-        }
-      })
-      if (!isExist) {
-        listNameData.value.push(listIdData)
+      const name = res.data.items?.[0]?.snippet?.title
+      if (!name) return
+      currentListName.value = name // 儲存最近的一次清單名字資料
+      const existing = listNameData.value.find((item) => item.value === listId)
+      if (existing) {
+        existing.name = name
+      } else {
+        listNameData.value.push({ name, value: listId })
       }
     } catch (err) {
       console.log(err)
@@ -361,7 +373,12 @@ export const useYoutubeDataStore = defineStore('data', () => {
       }
       return false
     } catch (error) {
-      console.log('delete item error')
+      console.log('delete item error', error)
+      // 授權過期：清掉 token，讓呼叫端重新授權後再試
+      if (error.response?.status === 401) {
+        userStore.clearOauthToken()
+        return 'unauthorized'
+      }
       return false
     }
   }
@@ -377,7 +394,8 @@ export const useYoutubeDataStore = defineStore('data', () => {
       try {
         const res = await fetchMyPlaylists(oauthToken, pageToken)
         res.data.items.forEach((item) => {
-          if (item.status?.privacyStatus !== 'public') return
+          // 私人清單只有登入才讀得到，清單內容是用 API key 讀的，所以不列；公開、不公開的都可以讀
+          if (item.status?.privacyStatus === 'private') return
           playlistBuffer.push({
             name: item.snippet.title,
             value: item.id
@@ -420,15 +438,25 @@ export const useYoutubeDataStore = defineStore('data', () => {
     }
   })
 
-  // YouTube 搜尋（每次 100 quota）。成功回傳 true
+  // YouTube 搜尋（每次 100 quota）。成功回傳 true，用了快取（沒花 quota）回傳 'cache'，失敗回傳 false
   // 連續搜尋時，較早送出的搜尋晚回來也不會蓋掉最新的結果
   let searchId = 0
   const searchVideos = async (query) => {
     const current = ++searchId
+    const key = normalizeQuery(query)
     try {
+      const cached = await searchCache.get(key)
+      if (cached) {
+        if (current === searchId) searchResults.value = cached
+        return 'cache'
+      }
       const res = await searchYoutube(query, 25)
+      const items = (res.data?.items ?? [])
+        .filter((item) => item.id?.videoId)
+        .map((item) => toSearchItem(item.id.videoId, item.snippet))
+      searchCache.set(key, items)
       if (current !== searchId) return true
-      searchResults.value = res.data.items.map((item) => toSearchItem(item.id.videoId, item.snippet))
+      searchResults.value = items
       return true
     } catch (error) {
       console.error('Search youtube failed', error)
@@ -440,8 +468,16 @@ export const useYoutubeDataStore = defineStore('data', () => {
   // 日本地區的熱門音樂（動畫歌、J-POP 為主）。成功回傳 true
   const getPopularMusic = async () => {
     try {
+      const cached = await popularCache.get('JP')
+      if (cached) {
+        popularVideos.value = cached
+        return true
+      }
       const res = await fetchPopularMusic('JP')
-      popularVideos.value = res.data.items.map((item) => toSearchItem(item.id, item.snippet))
+      const items = (res.data?.items ?? []).map((item) => toSearchItem(item.id, item.snippet))
+      // 存原始陣列（不是 Vue 的 proxy），IndexedDB 才複製得了
+      popularCache.set('JP', items)
+      popularVideos.value = items
       return true
     } catch (error) {
       console.error('Fetch popular music failed', error)

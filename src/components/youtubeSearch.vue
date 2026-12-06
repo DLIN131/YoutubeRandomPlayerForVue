@@ -29,6 +29,7 @@
 
     <p class="px-2 mb-2 text-[11px] font-bold text-gray-500 uppercase tracking-widest truncate shrink-0">
       {{ searchedQuery ? `Results: ${searchedQuery}` : 'Trending music in Japan' }}
+      <span v-if="searchedQuery && fromCache" class="normal-case tracking-normal font-semibold text-emerald-400/80" title="24 小時內搜尋過同一個關鍵字，直接用上次的結果，不花 YouTube API 額度"> · 已快取</span>
     </p>
 
     <!-- Results -->
@@ -164,6 +165,8 @@ const keyword = ref('')
 const searchedQuery = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
+// 這次的搜尋結果是快取（沒有花 API 額度）
+const fromCache = ref(false)
 
 const results = computed(() => (searchedQuery.value ? searchResults.value : popularVideos.value))
 
@@ -173,9 +176,11 @@ const run = async (action) => {
   const current = ++runId
   loading.value = true
   errorMessage.value = ''
+  fromCache.value = false
   const ok = await action()
   if (current !== runId) return
   if (!ok) errorMessage.value = 'YouTube 載入失敗'
+  fromCache.value = ok === 'cache'
   loading.value = false
 }
 

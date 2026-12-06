@@ -6,17 +6,42 @@ export const fetchYoutubeData = (url, params) => {
   return request.get(url, { params })
 }
 
-// 播放清單的一頁（最多 50 首），含標題、縮圖等完整資料
-export const fetchPlaylistPage = (playlistId, pageToken = '') => {
-  return request.get('/playlistItems', {
-    params: {
-      part: 'contentDetails,id,snippet,status',
-      playlistId,
-      maxResults: 50,
-      pageToken,
-      key: API_KEY
-    }
-  })
+// 只要清單用得到的欄位，回應小很多，大清單載入比較快（quota 一樣是 1）
+const PLAYLIST_PAGE_FIELDS = [
+  'nextPageToken',
+  'pageInfo/totalResults',
+  'items/id',
+  'items/snippet/publishedAt',
+  'items/snippet/position',
+  'items/snippet/title',
+  'items/snippet/resourceId/videoId',
+  'items/snippet/thumbnails/medium/url',
+  'items/snippet/thumbnails/default/url'
+].join(',')
+
+// fields 被 YouTube 拒絕（400）時改回完整回應，之後都不再帶 fields
+let usePageFields = true
+
+// 播放清單的一頁（最多 50 首），含標題、縮圖
+export const fetchPlaylistPage = async (playlistId, pageToken = '') => {
+  const params = {
+    part: 'id,snippet',
+    playlistId,
+    maxResults: 50,
+    pageToken,
+    key: API_KEY
+  }
+  if (!usePageFields) return request.get('/playlistItems', { params })
+  try {
+    return await request.get('/playlistItems', { params: { ...params, fields: PLAYLIST_PAGE_FIELDS } })
+  } catch (error) {
+    // 只有欄位選擇的錯誤才重試；頁碼失效等其他 400 照樣丟給呼叫端處理
+    const detail = error.response?.data?.error
+    const text = [detail?.message, ...(detail?.errors ?? []).map((e) => `${e.reason} ${e.message} ${e.location}`)].join(' ')
+    if (error.response?.status !== 400 || !/field/i.test(text)) throw error
+    usePageFields = false
+    return request.get('/playlistItems', { params })
+  }
 }
 
 // 只取一頁的 item id，回應很小，給「更新歌曲」快速掃描用

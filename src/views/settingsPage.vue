@@ -269,9 +269,12 @@ const removeFailed = async (video) => {
     ElMessage.warning('需要登入 Google 帳號才能修改清單')
     return
   }
-  if (await youtubeStore.deleteItem(video.itemId)) {
+  const result = await youtubeStore.deleteItem(video.itemId)
+  if (result === true) {
     dismissFailure(video.videoId)
     ElMessage.success('已從清單移除')
+  } else if (result === 'unauthorized') {
+    ElMessage.error('授權已過期，請再按一次重新授權')
   } else {
     ElMessage.error('移除失敗，可能已經不在清單裡')
   }
