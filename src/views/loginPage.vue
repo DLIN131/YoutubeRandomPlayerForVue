@@ -47,8 +47,7 @@ const handleGoogleAccessTokenLogin = async () => {
   try {
     const res = await googleTokenLogin({
       clientId: GOOGLE_CLIENT_ID,
-      scope: 'profile email https://www.googleapis.com/auth/youtube.readonly',
-      prompt: 'consent'
+      scope: 'profile email https://www.googleapis.com/auth/youtube.readonly'
     })
     const token = res.access_token
 

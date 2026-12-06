@@ -13,7 +13,8 @@ export const requestYoutubeToken = (scope = YOUTUBE_SCOPE) => {
       google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope,
-        prompt: 'consent',
+        // 空字串：只有第一次授權會顯示同意畫面，之後直接發 token
+        prompt: '',
         callback: (res) => {
           res.access_token ? resolve(res.access_token) : reject(res)
         },
