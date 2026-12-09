@@ -20,7 +20,7 @@
               <el-icon class="text-white text-xl"><VideoPlay /></el-icon>
             </div>
             <div>
-              <h2 class="brand-title text-xl font-black tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+              <h2 data-text="YT Player" class="brand-title text-xl font-black tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
                 YT Player
               </h2>
               <p class="text-[10px] text-gray-400 uppercase tracking-widest font-semibold">Random Player</p>
@@ -374,7 +374,7 @@
               <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-cyan-400 flex items-center justify-center shadow-md shadow-indigo-500/20">
                 <el-icon class="text-white text-base"><VideoPlay /></el-icon>
               </div>
-              <h2 class="brand-title text-xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
+              <h2 data-text="YT Player" class="brand-title text-xl font-bold bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">
                 YT Player
               </h2>
             </div>

@@ -17,7 +17,9 @@ export const THEMES = [
     // 這個主題要用的 Google Fonts（免費），選到時才下載
     fonts: 'https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap',
     // 手機瀏覽器網址列的顏色
-    themeColor: '#07030f'
+    themeColor: '#07030f',
+    // 切換過來時的開機掃描動畫長度（毫秒）
+    bootAnimation: 1100
   }
 ]
 
@@ -44,9 +46,20 @@ const setThemeColor = (color) => {
   meta.content = color
 }
 
-export const applyTheme = (id) => {
+let bootTimer = null
+
+// animate：使用者在選單切換時播放主題的開場動畫（開網頁時不播）
+export const applyTheme = (id, { animate = false } = {}) => {
   const theme = themeById(id)
   const root = document.documentElement
+  clearTimeout(bootTimer)
+  root.classList.remove('theme-booting')
+  if (animate && theme.bootAnimation) {
+    // 先拿掉 class 並強制重新排版，連續切換時動畫才會從頭播
+    root.getBoundingClientRect()
+    root.classList.add('theme-booting')
+    bootTimer = setTimeout(() => root.classList.remove('theme-booting'), theme.bootAnimation)
+  }
   THEMES.forEach((item) => root.classList.toggle(`theme-${item.id}`, item.id === theme.id))
   root.dataset.theme = theme.id
   loadFonts(theme.fonts)

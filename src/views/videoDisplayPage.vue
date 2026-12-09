@@ -68,7 +68,7 @@
         <div v-if="isPrepare" id="controlArea" class="control-card w-full p-4 sm:p-5 rounded-2xl flex flex-col gap-4">
           <div class="min-w-0">
             <div class="flex items-center justify-between gap-2">
-              <p class="min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300/90 tabular-nums">
+              <p class="now-label min-w-0 truncate text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300/90 tabular-nums">
                 Now playing<span v-if="queuePositionLabel" class="text-gray-500"> · {{ queuePositionLabel }}</span>
               </p>
               <div class="flex items-center gap-1 shrink-0">
@@ -161,7 +161,7 @@
                 <uiIcon name="prev" :size="20" />
               </button>
               <button
-                class="play-btn"
+                :class="['play-btn', { 'is-playing': isPlaying }]"
                 :title="isPlaying ? 'Pause (Space)' : 'Play (Space)'"
                 :aria-label="isPlaying ? 'Pause' : 'Play'"
                 @click="isPlaying ? pauseVideo() : playVideo()"
@@ -499,7 +499,7 @@
             </span>
           </button>
           <button class="mini-btn" aria-label="Previous song" @click="changeToPrev"><uiIcon name="prev" :size="16" /></button>
-          <button class="mini-btn is-main" :aria-label="isPlaying ? 'Pause' : 'Play'" @click="isPlaying ? pauseVideo() : playVideo()">
+          <button :class="['mini-btn is-main', { 'is-playing': isPlaying }]" :aria-label="isPlaying ? 'Pause' : 'Play'" @click="isPlaying ? pauseVideo() : playVideo()">
             <uiIcon :name="isPlaying ? 'pause' : 'play'" :size="18" />
           </button>
           <button class="mini-btn" aria-label="Next song" @click="changeToNext"><uiIcon name="next" :size="16" /></button>
