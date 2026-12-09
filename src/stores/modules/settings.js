@@ -17,16 +17,18 @@ export const useSettingsStore = defineStore('settings', () => {
   const lastfmApiKey = ref('')
   // 清單播完後自動接著播相似的歌（電台）
   const autoplayRadio = ref(true)
+  // 網站主題（utils/theme.js 的 THEMES）
+  const theme = ref('default')
 
   const cycleRepeatMode = () => {
     const order = ['all', 'one', 'off']
     repeatMode.value = order[(order.indexOf(repeatMode.value) + 1) % order.length]
   }
 
-  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, lastfmApiKey, autoplayRadio, cycleRepeatMode }
+  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, lastfmApiKey, autoplayRadio, theme, cycleRepeatMode }
 }, {
   persist: {
     storage: localStorage,
-    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics', 'lastfmApiKey', 'autoplayRadio']
+    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics', 'lastfmApiKey', 'autoplayRadio', 'theme']
   }
 })

@@ -1,0 +1,479 @@
+/* ============================================================
+   賽博風主題（html.theme-cyber）
+   - 色票：主色換成霓虹桃紅、輔色換成電光青、灰色帶一點青色
+   - 背景：深紫黑底、霓虹光暈、地平線透視網格、掃描線
+   - 元件：切角面板、銳利邊角、霓虹發光、等寬科技字體
+   所有規則都掛在 html.theme-cyber 底下，選預設主題時完全不影響。
+   ============================================================ */
+
+html.theme-cyber {
+  /* indigo → 霓虹桃紅 */
+  --c-indigo-50: 255 240 251;
+  --c-indigo-100: 255 214 245;
+  --c-indigo-200: 255 170 238;
+  --c-indigo-300: 255 122 228;
+  --c-indigo-400: 255 79 216;
+  --c-indigo-500: 255 31 200;
+  --c-indigo-600: 230 0 176;
+  --c-indigo-700: 184 0 143;
+  --c-indigo-800: 138 0 107;
+  --c-indigo-900: 92 0 72;
+  --c-indigo-950: 51 0 42;
+  /* cyan → 電光青 */
+  --c-cyan-50: 230 255 255;
+  --c-cyan-100: 194 253 255;
+  --c-cyan-200: 148 250 255;
+  --c-cyan-300: 102 246 255;
+  --c-cyan-400: 0 240 255;
+  --c-cyan-500: 0 212 230;
+  --c-cyan-600: 0 168 184;
+  --c-cyan-700: 0 128 140;
+  --c-cyan-800: 0 92 102;
+  --c-cyan-900: 0 61 69;
+  --c-cyan-950: 0 36 41;
+  /* gray → 帶青色的冷灰 */
+  --c-gray-50: 240 253 255;
+  --c-gray-100: 226 250 255;
+  --c-gray-200: 201 238 245;
+  --c-gray-300: 163 214 224;
+  --c-gray-400: 122 172 184;
+  --c-gray-500: 92 138 150;
+  --c-gray-600: 61 95 108;
+  --c-gray-700: 40 64 78;
+  --c-gray-800: 24 42 54;
+  --c-gray-900: 13 26 36;
+  --c-gray-950: 5 13 20;
+
+  --cyber-bg: #07030f;
+  --cyber-panel: rgba(12, 6, 28, 0.8);
+  --cyber-panel-solid: #0c061c;
+  --cyber-pink: #ff1fc8;
+  --cyber-cyan: #00f0ff;
+  --cyber-yellow: #f5ff3a;
+  --cyber-line: rgba(0, 240, 255, 0.22);
+  --cyber-line-strong: rgba(0, 240, 255, 0.5);
+  --cyber-cut: 12px;
+
+  --scrollbar-thumb: rgba(0, 240, 255, 0.45);
+  --scrollbar-thumb-hover: rgba(0, 240, 255, 0.7);
+
+  font-family: 'Rajdhani', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  background-color: var(--cyber-bg);
+}
+
+html.theme-cyber body {
+  background: var(--cyber-bg);
+  font-family: inherit;
+  letter-spacing: 0.01em;
+}
+
+/* ---- 背景：光暈 + 透視網格 + 掃描線 ---- */
+html.theme-cyber .layout-container-modern {
+  background:
+    radial-gradient(60% 50% at 0% 0%, rgba(255, 31, 200, 0.16), transparent 70%),
+    radial-gradient(55% 45% at 100% 100%, rgba(0, 240, 255, 0.14), transparent 70%),
+    var(--cyber-bg);
+}
+
+html.theme-cyber .layout-container-modern::before {
+  content: '';
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: 0;
+  height: 55%;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 31, 200, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.2) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: bottom center;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+  mask-image: linear-gradient(to top, #000 0%, transparent 85%);
+  animation: cyber-grid-scroll 6s linear infinite;
+}
+
+html.theme-cyber .layout-container-modern::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+}
+
+@keyframes cyber-grid-scroll {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 56px, 0 0; }
+}
+
+/* 原本的深藍底色改成透明，讓網格透出來 */
+html.theme-cyber .layout-container-modern.bg-\[\#020617\],
+html.theme-cyber main.bg-\[\#020617\] {
+  background-color: transparent;
+}
+
+html.theme-cyber .bg-\[\#020617\] { background-color: var(--cyber-bg); }
+html.theme-cyber .bg-\[\#020617\]\/95 { background-color: rgba(7, 3, 15, 0.95); }
+html.theme-cyber .bg-\[\#0f172a\]\/95,
+html.theme-cyber .bg-\[\#111827\] { background-color: var(--cyber-panel-solid); }
+html.theme-cyber .border-\[\#020617\] { border-color: var(--cyber-bg); }
+
+/* ---- 面板 ---- */
+html.theme-cyber .glass-panel {
+  background: var(--cyber-panel);
+  border-color: var(--cyber-line);
+}
+
+html.theme-cyber .glass-card {
+  background: rgba(12, 6, 28, 0.6);
+  border-color: var(--cyber-line);
+}
+
+html.theme-cyber .glass-card:hover {
+  background: rgba(20, 8, 44, 0.75);
+  border-color: var(--cyber-line-strong);
+}
+
+/* 切角：右上、左下切掉一角 */
+html.theme-cyber .control-card,
+html.theme-cyber .login-card,
+html.theme-cyber .cta-primary,
+html.theme-cyber .cta-secondary,
+html.theme-cyber .mobile-list-btn {
+  clip-path: polygon(0 0, calc(100% - var(--cyber-cut)) 0, 100% var(--cyber-cut), 100% 100%, var(--cyber-cut) 100%, 0 calc(100% - var(--cyber-cut)));
+}
+
+html.theme-cyber .control-card {
+  background:
+    linear-gradient(135deg, rgba(255, 31, 200, 0.08), transparent 40%),
+    var(--cyber-panel);
+  border: 1px solid var(--cyber-line);
+  box-shadow: inset 0 0 0 1px rgba(255, 31, 200, 0.08);
+  position: relative;
+}
+
+/* 控制卡左上角的霓虹邊條 */
+html.theme-cyber .control-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 72px;
+  height: 2px;
+  background: var(--cyber-cyan);
+  box-shadow: 0 0 10px var(--cyber-cyan);
+}
+
+/* 圓角全部改成銳利的小角（圓形的頭像、播放鍵維持圓形） */
+html.theme-cyber [class*='rounded']:not(.rounded-full),
+html.theme-cyber .queue-item,
+html.theme-cyber .chip-btn,
+html.theme-cyber .copy-btn,
+html.theme-cyber .mode-toggle,
+html.theme-cyber .mode-option,
+html.theme-cyber .panel-tabs,
+html.theme-cyber .panel-tab,
+html.theme-cyber .item-action,
+html.theme-cyber .mini-icon,
+html.theme-cyber .slider-icon,
+html.theme-cyber .up-next,
+html.theme-cyber .up-next-item,
+html.theme-cyber .mini-player,
+html.theme-cyber .menu-item-modern,
+html.theme-cyber .panel-tab-count,
+html.theme-cyber .lyric-line,
+html.theme-cyber .result-row,
+html.theme-cyber .mix-option,
+html.theme-cyber .row-action,
+html.theme-cyber .similar-row,
+html.theme-cyber .song-row,
+html.theme-cyber .pick-row,
+html.theme-cyber .theme-trigger,
+html.theme-cyber .swatch,
+html.theme-cyber .search-action,
+html.theme-cyber .btn-primary,
+html.theme-cyber .btn-secondary,
+html.theme-cyber .card,
+html.theme-cyber .hidden-row,
+html.theme-cyber .smart-card,
+html.theme-cyber .bar-chart,
+html.theme-cyber .play-all,
+html.theme-cyber .stat-card,
+html.theme-cyber .tab-pill,
+html.theme-cyber .modern-dropdown-menu,
+html.theme-cyber .bg-preview,
+html.theme-cyber .failed-row,
+html.theme-cyber .row-btn,
+html.theme-cyber .sub-card,
+html.theme-cyber .el-sub-menu__title {
+  border-radius: 2px !important;
+}
+
+/* ---- 字體 ---- */
+html.theme-cyber h1,
+html.theme-cyber h2,
+html.theme-cyber h3 {
+  font-family: 'Rajdhani', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* 小標籤（NOW PLAYING、UP NEXT…）用科技感的寬字體 */
+html.theme-cyber .uppercase {
+  font-family: 'Orbitron', 'Rajdhani', sans-serif;
+  letter-spacing: 0.14em;
+}
+
+/* 品牌標題：霓虹光暈 + 偶爾閃爍 */
+html.theme-cyber .brand-title {
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background-image: linear-gradient(90deg, var(--cyber-pink), var(--cyber-cyan));
+  filter: drop-shadow(0 0 6px rgba(255, 31, 200, 0.7)) drop-shadow(0 0 14px rgba(0, 240, 255, 0.35));
+  animation: cyber-flicker 7s infinite;
+}
+
+@keyframes cyber-flicker {
+  0%, 91%, 93%, 96%, 100% { opacity: 1; }
+  92% { opacity: 0.55; }
+  94% { opacity: 0.8; transform: translateX(1px); }
+  95% { opacity: 0.4; transform: translateX(-1px); }
+}
+
+/* ---- 播放器 ---- */
+html.theme-cyber .player-container {
+  border-color: var(--cyber-line-strong) !important;
+  box-shadow: 0 0 0 1px rgba(255, 31, 200, 0.25), 0 0 30px rgba(0, 240, 255, 0.15);
+}
+
+html.theme-cyber .empty-stage {
+  background:
+    linear-gradient(rgba(0, 240, 255, 0.06) 1px, transparent 1px) 0 0 / 100% 24px,
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 31, 200, 0.18), transparent 60%),
+    #05020b;
+}
+
+html.theme-cyber .play-btn {
+  background: linear-gradient(145deg, var(--cyber-pink), #7a00ff);
+  box-shadow: 0 0 0 2px var(--cyber-cyan), 0 0 22px rgba(255, 31, 200, 0.75), 0 0 46px rgba(0, 240, 255, 0.25);
+}
+
+html.theme-cyber .play-btn:hover {
+  filter: brightness(1.15) saturate(1.2);
+}
+
+html.theme-cyber .transport-btn,
+html.theme-cyber .mini-btn:not(.is-main) {
+  border-color: var(--cyber-line-strong);
+  color: var(--cyber-cyan);
+}
+
+html.theme-cyber .transport-btn:hover {
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+}
+
+html.theme-cyber .cta-primary {
+  background: var(--cyber-pink);
+  color: #fff;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+}
+
+html.theme-cyber .cta-primary:hover {
+  background: #ff4fd8;
+  box-shadow: 0 0 24px rgba(255, 31, 200, 0.6);
+}
+
+html.theme-cyber .cta-secondary {
+  background: rgba(0, 240, 255, 0.08);
+  border-color: var(--cyber-line-strong);
+  color: var(--cyber-cyan);
+}
+
+/* 開著的開關、選中的分頁：霓虹發光 */
+html.theme-cyber .mode-option.is-active,
+html.theme-cyber .panel-tab.is-active,
+html.theme-cyber .chip-btn.is-on,
+html.theme-cyber .copy-btn.is-on {
+  color: #fff;
+  background: rgba(255, 31, 200, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 31, 200, 0.7), 0 0 12px rgba(255, 31, 200, 0.4);
+  text-shadow: 0 0 6px rgba(255, 31, 200, 0.9);
+}
+
+html.theme-cyber .chip-btn,
+html.theme-cyber .copy-btn,
+html.theme-cyber .mode-toggle,
+html.theme-cyber .panel-tabs {
+  border-color: var(--cyber-line);
+}
+
+/* 清單 */
+html.theme-cyber .queue-item {
+  background: rgba(12, 6, 28, 0.55);
+  border-color: rgba(0, 240, 255, 0.1);
+}
+
+html.theme-cyber .queue-item:hover {
+  background: rgba(0, 240, 255, 0.07);
+  border-color: var(--cyber-line-strong);
+}
+
+html.theme-cyber .queue-item.is-playing {
+  background: linear-gradient(90deg, rgba(255, 31, 200, 0.2), rgba(0, 240, 255, 0.06));
+  border-color: var(--cyber-cyan);
+  box-shadow: inset 3px 0 0 var(--cyber-pink), 0 0 18px rgba(0, 240, 255, 0.25);
+}
+
+html.theme-cyber .eq i {
+  background: var(--cyber-cyan);
+  box-shadow: 0 0 6px var(--cyber-cyan);
+}
+
+html.theme-cyber .item-action:hover {
+  box-shadow: 0 0 10px rgba(255, 31, 200, 0.6);
+}
+
+html.theme-cyber .up-next {
+  border-color: rgba(255, 31, 200, 0.4);
+  background: rgba(255, 31, 200, 0.06);
+}
+
+html.theme-cyber .status-chip {
+  border-color: rgba(0, 240, 255, 0.45);
+  background: rgba(0, 240, 255, 0.08);
+  color: var(--cyber-cyan);
+}
+
+/* 滑桿 */
+html.theme-cyber input[type='range'] {
+  accent-color: var(--cyber-pink);
+}
+
+/* 文字輸入框 */
+html.theme-cyber input[type='text'] {
+  border-color: var(--cyber-line);
+  background-color: rgba(0, 240, 255, 0.04);
+}
+
+html.theme-cyber input[type='text']:focus {
+  border-color: var(--cyber-cyan);
+  box-shadow: 0 0 0 1px var(--cyber-cyan), 0 0 14px rgba(0, 240, 255, 0.35);
+}
+
+html.theme-cyber input::placeholder {
+  color: rgba(122, 172, 184, 0.75);
+}
+
+/* 迷你播放列、手機清單按鈕、捲到頂端按鈕 */
+html.theme-cyber .mini-player {
+  background: rgba(10, 5, 24, 0.94);
+  border-color: var(--cyber-line-strong);
+  box-shadow: 0 0 0 1px rgba(255, 31, 200, 0.3), 0 0 28px rgba(0, 240, 255, 0.25);
+}
+
+html.theme-cyber .mobile-list-btn {
+  box-shadow: 0 0 20px rgba(255, 31, 200, 0.6);
+}
+
+html.theme-cyber .edge-btn {
+  background: rgba(10, 5, 24, 0.92);
+  border-color: var(--cyber-line-strong);
+  color: var(--cyber-cyan);
+  border-radius: 2px;
+}
+
+html.theme-cyber .edge-btn:hover {
+  background: var(--cyber-pink);
+  color: #fff;
+}
+
+/* 側邊選單：選中的項目左邊亮一條霓虹 */
+html.theme-cyber .el-menu-item.is-active {
+  box-shadow: inset 3px 0 0 var(--cyber-pink);
+  text-shadow: 0 0 8px rgba(255, 31, 200, 0.8);
+}
+
+/* ---- 共用：選取、焦點 ---- */
+html.theme-cyber ::selection {
+  background: rgba(255, 31, 200, 0.55);
+  color: #fff;
+}
+
+html.theme-cyber :focus-visible {
+  outline-color: var(--cyber-yellow);
+}
+
+/* ---- Element Plus（下拉選單、對話框、提示訊息都掛在 body 底下）---- */
+html.theme-cyber.dark {
+  --el-color-primary: #ff1fc8;
+  --el-color-primary-light-3: #ff7ae4;
+  --el-color-primary-light-5: #ffaaee;
+  --el-color-primary-light-7: #8a006b;
+  --el-color-primary-light-8: #5c0048;
+  --el-color-primary-light-9: #33002a;
+  --el-color-primary-dark-2: #e600b0;
+  --el-bg-color: #0c061c;
+  --el-bg-color-overlay: #0c061c;
+  --el-text-color-primary: #e2faff;
+  --el-text-color-regular: #c9eef5;
+  --el-text-color-secondary: #7aacb8;
+  --el-border-color: rgba(0, 240, 255, 0.25);
+  --el-border-color-light: rgba(0, 240, 255, 0.2);
+  --el-border-color-lighter: rgba(0, 240, 255, 0.14);
+  --el-fill-color-light: rgba(0, 240, 255, 0.06);
+  --el-menu-text-color: #a3d6e0;
+  --el-menu-active-color: #ff7ae4;
+}
+
+html.theme-cyber .el-popper.is-light,
+html.theme-cyber .el-dropdown__popper.el-popper {
+  background: var(--cyber-panel-solid);
+  border: 1px solid var(--cyber-line-strong);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 31, 200, 0.2), 0 0 26px rgba(0, 240, 255, 0.18), 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+html.theme-cyber .el-dropdown-menu__item {
+  border-radius: 2px;
+}
+
+html.theme-cyber .el-dropdown-menu__item:not(.is-disabled):hover,
+html.theme-cyber .el-dropdown-menu__item:not(.is-disabled):focus {
+  background-color: rgba(255, 31, 200, 0.2);
+  box-shadow: inset 2px 0 0 var(--cyber-pink);
+}
+
+html.theme-cyber .el-message {
+  background: var(--cyber-panel-solid);
+  border: 1px solid var(--cyber-line-strong);
+  border-radius: 2px;
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.2), 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+html.theme-cyber .el-overlay {
+  background-color: rgba(7, 3, 15, 0.8);
+}
+
+html.theme-cyber .el-dialog.modern-dialog {
+  background: rgba(12, 6, 28, 0.97);
+  border: 1px solid var(--cyber-line-strong);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 31, 200, 0.25), 0 0 40px rgba(0, 240, 255, 0.2), 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+
+html.theme-cyber .el-message-box {
+  border-radius: 2px;
+  border: 1px solid var(--cyber-line-strong);
+}
+
+/* 減少動態效果時：網格不捲動、標題不閃（全域規則只把動畫縮到極短，這裡直接關掉） */
+@media (prefers-reduced-motion: reduce) {
+  html.theme-cyber .layout-container-modern::before,
+  html.theme-cyber .brand-title {
+    animation: none !important;
+  }
+}
