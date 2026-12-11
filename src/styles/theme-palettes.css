@@ -1,0 +1,445 @@
+/* ============================================================
+   四個配色主題：櫻花、森林、日落、極光（html.theme-sakura / forest / sunset / aurora）
+   - 色票：換掉 indigo（主色）、cyan（輔色）、gray（帶主題色的灰）
+   - 表面：背景、玻璃面板、對話框、選單、提示訊息改成主題的深色
+   - 背景動畫：每個主題一個（花瓣、螢火蟲、夕陽、極光），只動 transform / opacity，
+     系統設定「減少動態效果」時會停住
+   所有規則都掛在這四個 class 底下，選其他主題時完全不影響。
+   ============================================================ */
+
+html.theme-sakura {
+  --c-indigo-50: 253 242 248;
+  --c-indigo-100: 252 231 243;
+  --c-indigo-200: 251 207 232;
+  --c-indigo-300: 249 168 212;
+  --c-indigo-400: 244 114 182;
+  --c-indigo-500: 236 72 153;
+  --c-indigo-600: 219 39 119;
+  --c-indigo-700: 190 24 93;
+  --c-indigo-800: 157 23 77;
+  --c-indigo-900: 131 24 67;
+  --c-indigo-950: 80 7 36;
+  --c-cyan-50: 250 245 255;
+  --c-cyan-100: 243 232 255;
+  --c-cyan-200: 233 213 255;
+  --c-cyan-300: 216 180 254;
+  --c-cyan-400: 192 132 252;
+  --c-cyan-500: 168 85 247;
+  --c-cyan-600: 147 51 234;
+  --c-cyan-700: 126 34 206;
+  --c-cyan-800: 107 33 168;
+  --c-cyan-900: 88 28 135;
+  --c-cyan-950: 59 7 100;
+  --c-gray-50: 249 243 248;
+  --c-gray-100: 243 237 243;
+  --c-gray-200: 230 225 232;
+  --c-gray-300: 213 203 215;
+  --c-gray-400: 165 158 176;
+  --c-gray-500: 121 114 133;
+  --c-gray-600: 92 88 107;
+  --c-gray-700: 74 70 91;
+  --c-gray-800: 52 48 68;
+  --c-gray-900: 40 33 53;
+  --c-gray-950: 27 18 34;
+}
+
+html.theme-forest {
+  --c-indigo-50: 209 250 229;
+  --c-indigo-100: 167 243 208;
+  --c-indigo-200: 110 231 183;
+  --c-indigo-300: 52 211 153;
+  --c-indigo-400: 16 185 129;
+  --c-indigo-500: 5 150 105;
+  --c-indigo-600: 4 120 87;
+  --c-indigo-700: 6 95 70;
+  --c-indigo-800: 6 78 59;
+  --c-indigo-900: 2 44 34;
+  --c-indigo-950: 2 44 34;
+  --c-cyan-50: 247 254 231;
+  --c-cyan-100: 236 252 203;
+  --c-cyan-200: 217 249 157;
+  --c-cyan-300: 190 242 100;
+  --c-cyan-400: 163 230 53;
+  --c-cyan-500: 132 204 22;
+  --c-cyan-600: 101 163 13;
+  --c-cyan-700: 77 124 15;
+  --c-cyan-800: 63 98 18;
+  --c-cyan-900: 54 83 20;
+  --c-cyan-950: 26 46 5;
+  --c-gray-50: 239 248 246;
+  --c-gray-100: 233 242 241;
+  --c-gray-200: 220 230 231;
+  --c-gray-300: 193 213 212;
+  --c-gray-400: 146 168 173;
+  --c-gray-500: 102 124 131;
+  --c-gray-600: 73 98 104;
+  --c-gray-700: 55 80 88;
+  --c-gray-800: 33 58 65;
+  --c-gray-900: 21 43 50;
+  --c-gray-950: 8 27 32;
+}
+
+html.theme-sunset {
+  --c-indigo-50: 255 237 213;
+  --c-indigo-100: 254 215 170;
+  --c-indigo-200: 253 186 116;
+  --c-indigo-300: 251 146 60;
+  --c-indigo-400: 249 115 22;
+  --c-indigo-500: 234 88 12;
+  --c-indigo-600: 194 65 12;
+  --c-indigo-700: 154 52 18;
+  --c-indigo-800: 124 45 18;
+  --c-indigo-900: 67 20 7;
+  --c-indigo-950: 67 20 7;
+  --c-cyan-50: 255 241 242;
+  --c-cyan-100: 255 228 230;
+  --c-cyan-200: 254 205 211;
+  --c-cyan-300: 253 164 175;
+  --c-cyan-400: 251 113 133;
+  --c-cyan-500: 244 63 94;
+  --c-cyan-600: 225 29 72;
+  --c-cyan-700: 190 18 60;
+  --c-cyan-800: 159 18 57;
+  --c-cyan-900: 136 19 55;
+  --c-cyan-950: 76 5 25;
+  --c-gray-50: 249 245 241;
+  --c-gray-100: 243 239 237;
+  --c-gray-200: 230 227 226;
+  --c-gray-300: 213 206 203;
+  --c-gray-400: 166 161 164;
+  --c-gray-500: 121 117 121;
+  --c-gray-600: 93 91 95;
+  --c-gray-700: 75 73 79;
+  --c-gray-800: 53 52 56;
+  --c-gray-900: 40 36 41;
+  --c-gray-950: 28 21 22;
+}
+
+html.theme-aurora {
+  --c-indigo-50: 204 251 241;
+  --c-indigo-100: 153 246 228;
+  --c-indigo-200: 94 234 212;
+  --c-indigo-300: 45 212 191;
+  --c-indigo-400: 20 184 166;
+  --c-indigo-500: 13 148 136;
+  --c-indigo-600: 15 118 110;
+  --c-indigo-700: 17 94 89;
+  --c-indigo-800: 19 78 74;
+  --c-indigo-900: 4 47 46;
+  --c-indigo-950: 4 47 46;
+  --c-cyan-50: 245 243 255;
+  --c-cyan-100: 237 233 254;
+  --c-cyan-200: 221 214 254;
+  --c-cyan-300: 196 181 253;
+  --c-cyan-400: 167 139 250;
+  --c-cyan-500: 139 92 246;
+  --c-cyan-600: 124 58 237;
+  --c-cyan-700: 109 40 217;
+  --c-cyan-800: 91 33 182;
+  --c-cyan-900: 76 29 149;
+  --c-cyan-950: 46 16 101;
+  --c-gray-50: 239 248 248;
+  --c-gray-100: 233 242 243;
+  --c-gray-200: 220 230 233;
+  --c-gray-300: 193 213 216;
+  --c-gray-400: 145 168 177;
+  --c-gray-500: 101 124 134;
+  --c-gray-600: 72 98 108;
+  --c-gray-700: 54 80 92;
+  --c-gray-800: 32 58 69;
+  --c-gray-900: 20 43 54;
+  --c-gray-950: 7 28 35;
+}
+
+
+/* ---- 各主題的表面顏色 ---- */
+html.theme-sakura {
+  --t-bg: #12070f;
+  --t-bg-rgb: 18 7 15;
+  --t-panel: rgba(34, 14, 30, 0.72);
+  --t-panel-solid: #1d0c19;
+  --t-card: rgba(56, 24, 46, 0.5);
+  --t-line: rgba(249, 168, 212, 0.14);
+  --t-glow-a: 236 72 153;
+  --t-glow-b: 168 85 247;
+}
+
+html.theme-forest {
+  --t-bg: #04100b;
+  --t-bg-rgb: 4 16 11;
+  --t-panel: rgba(8, 30, 20, 0.72);
+  --t-panel-solid: #0a1c14;
+  --t-card: rgba(16, 46, 32, 0.5);
+  --t-line: rgba(110, 231, 183, 0.13);
+  --t-glow-a: 16 185 129;
+  --t-glow-b: 132 204 22;
+}
+
+html.theme-sunset {
+  --t-bg: #150a10;
+  --t-bg-rgb: 21 10 16;
+  --t-panel: rgba(40, 16, 24, 0.72);
+  --t-panel-solid: #22101a;
+  --t-card: rgba(62, 26, 34, 0.5);
+  --t-line: rgba(253, 186, 116, 0.14);
+  --t-glow-a: 249 115 22;
+  --t-glow-b: 244 63 94;
+}
+
+html.theme-aurora {
+  --t-bg: #030a14;
+  --t-bg-rgb: 3 10 20;
+  --t-panel: rgba(8, 22, 38, 0.72);
+  --t-panel-solid: #0a1626;
+  --t-card: rgba(16, 38, 60, 0.5);
+  --t-line: rgba(94, 234, 212, 0.14);
+  --t-glow-a: 20 184 166;
+  --t-glow-b: 139 92 246;
+}
+
+/* ---- 共用：四個主題都一樣的規則 ---- */
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) {
+  --scrollbar-thumb: rgb(var(--t-glow-a) / 0.45);
+  --scrollbar-thumb-hover: rgb(var(--t-glow-a) / 0.7);
+  background-color: var(--t-bg);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) body {
+  background: var(--t-bg);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern {
+  background:
+    radial-gradient(60% 50% at 0% 0%, rgb(var(--t-glow-a) / 0.14), transparent 70%),
+    radial-gradient(55% 45% at 100% 100%, rgb(var(--t-glow-b) / 0.12), transparent 70%),
+    var(--t-bg);
+}
+
+/* 原本寫死的深藍底色換成主題色 */
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern.bg-\[\#020617\],
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) main.bg-\[\#020617\] {
+  background-color: transparent;
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .bg-\[\#020617\] { background-color: var(--t-bg); }
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .bg-\[\#020617\]\/95 { background-color: rgb(var(--t-bg-rgb) / 0.95); }
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .bg-\[\#0f172a\]\/95,
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .bg-\[\#111827\] { background-color: var(--t-panel-solid); }
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .border-\[\#020617\] { border-color: var(--t-bg); }
+
+/* ---- 面板 ---- */
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .glass-panel {
+  background: var(--t-panel);
+  border-color: var(--t-line);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .glass-card {
+  background: var(--t-card);
+  border-color: var(--t-line);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .control-card {
+  background: var(--t-card);
+  border-color: var(--t-line);
+  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.7), 0 0 40px -18px rgb(var(--t-glow-a) / 0.35);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .mini-player {
+  background: rgb(var(--t-bg-rgb) / 0.92);
+  border-color: var(--t-line);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px -10px rgb(var(--t-glow-a) / 0.35);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .empty-stage {
+  background: radial-gradient(120% 90% at 50% 0%, rgb(var(--t-glow-a) / 0.16), transparent 60%), #000;
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .queue-item.is-playing {
+  box-shadow: 0 0 24px -8px rgb(var(--t-glow-a) / 0.5);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .play-btn {
+  box-shadow: 0 10px 30px -6px rgb(var(--t-glow-a) / 0.6);
+}
+
+/* ---- Element Plus（掛在 body 底下的選單、對話框、提示）---- */
+html.dark:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) {
+  --el-color-primary: rgb(var(--c-indigo-500));
+  --el-color-primary-light-3: rgb(var(--c-indigo-400));
+  --el-color-primary-light-5: rgb(var(--c-indigo-300));
+  --el-color-primary-light-7: rgb(var(--c-indigo-700));
+  --el-color-primary-light-8: rgb(var(--c-indigo-800));
+  --el-color-primary-light-9: rgb(var(--c-indigo-950));
+  --el-color-primary-dark-2: rgb(var(--c-indigo-600));
+  --el-bg-color: var(--t-panel-solid);
+  --el-bg-color-overlay: var(--t-panel-solid);
+  --el-menu-active-color: rgb(var(--c-indigo-300));
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-popper.is-light,
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-dropdown__popper.el-popper,
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-message {
+  background: var(--t-panel-solid);
+  border-color: var(--t-line);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-dropdown-menu__item:not(.is-disabled):hover,
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-dropdown-menu__item:not(.is-disabled):focus {
+  background-color: rgb(var(--t-glow-a) / 0.2);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-overlay {
+  background-color: rgb(var(--t-bg-rgb) / 0.78);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .el-dialog.modern-dialog {
+  background: rgb(var(--t-bg-rgb) / 0.97);
+  border-color: var(--t-line);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 50px -20px rgb(var(--t-glow-a) / 0.4);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) ::selection {
+  background: rgb(var(--t-glow-a) / 0.45);
+}
+
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) :focus-visible {
+  outline-color: rgb(var(--c-indigo-300));
+}
+
+/* ---- 背景動畫層：在所有內容下面，不擋點擊 ---- */
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern::before,
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ============ 櫻花：花瓣慢慢飄落（兩層速度不同，看起來有遠近）============ */
+html.theme-sakura .layout-container-modern::before,
+html.theme-sakura .layout-container-modern::after {
+  left: -10%;
+  right: -10%;
+  top: -320px;
+  height: calc(100% + 320px);
+  background-repeat: repeat;
+}
+
+html.theme-sakura .layout-container-modern::before {
+  background-image:
+    radial-gradient(7px 4px at 12% 18%, rgba(255, 192, 220, 0.55), transparent 70%),
+    radial-gradient(5px 3px at 63% 42%, rgba(255, 205, 228, 0.45), transparent 70%),
+    radial-gradient(6px 4px at 38% 77%, rgba(255, 180, 212, 0.5), transparent 70%),
+    radial-gradient(4px 3px at 86% 66%, rgba(255, 214, 234, 0.4), transparent 70%);
+  background-size: 260px 320px;
+  animation: sakura-fall 26s linear infinite;
+}
+
+html.theme-sakura .layout-container-modern::after {
+  background-image:
+    radial-gradient(10px 6px at 24% 30%, rgba(255, 170, 205, 0.4), transparent 70%),
+    radial-gradient(8px 5px at 74% 80%, rgba(255, 196, 222, 0.35), transparent 70%);
+  background-size: 420px 320px;
+  filter: blur(0.6px);
+  animation: sakura-fall 17s linear infinite -6s;
+}
+
+@keyframes sakura-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0.001deg); }
+  50% { transform: translate3d(40px, 160px, 0); }
+  100% { transform: translate3d(0, 320px, 0); }
+}
+
+/* ============ 森林：螢火蟲一閃一閃 ============ */
+html.theme-forest .layout-container-modern::before,
+html.theme-forest .layout-container-modern::after {
+  inset: 0;
+  background-repeat: repeat;
+}
+
+html.theme-forest .layout-container-modern::before {
+  background-image:
+    radial-gradient(3px 3px at 15% 25%, rgba(217, 249, 157, 0.9), transparent 70%),
+    radial-gradient(2px 2px at 70% 60%, rgba(190, 242, 100, 0.8), transparent 70%),
+    radial-gradient(3px 3px at 45% 85%, rgba(217, 249, 157, 0.85), transparent 70%);
+  background-size: 340px 300px;
+  animation: forest-glow 4.5s ease-in-out infinite, forest-drift 30s ease-in-out infinite alternate;
+}
+
+html.theme-forest .layout-container-modern::after {
+  background-image:
+    radial-gradient(2px 2px at 30% 45%, rgba(236, 252, 203, 0.85), transparent 70%),
+    radial-gradient(3px 3px at 85% 15%, rgba(190, 242, 100, 0.8), transparent 70%),
+    radial-gradient(2px 2px at 55% 70%, rgba(217, 249, 157, 0.8), transparent 70%);
+  background-size: 280px 360px;
+  animation: forest-glow 5.5s ease-in-out infinite -2.5s, forest-drift 38s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes forest-glow {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
+}
+
+@keyframes forest-drift {
+  from { transform: translate3d(-20px, 10px, 0); }
+  to { transform: translate3d(20px, -20px, 0); }
+}
+
+/* ============ 日落：地平線上的夕陽慢慢呼吸 ============ */
+html.theme-sunset .layout-container-modern::before {
+  left: 50%;
+  bottom: -38vmin;
+  width: 90vmin;
+  height: 90vmin;
+  margin-left: -45vmin;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(253, 186, 116, 0.32), rgba(249, 115, 22, 0.18) 38%, rgba(244, 63, 94, 0.1) 58%, transparent 70%);
+  animation: sunset-breathe 9s ease-in-out infinite;
+}
+
+/* 夕陽上的條紋（像復古海報的落日） */
+html.theme-sunset .layout-container-modern::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40%;
+  background:
+    linear-gradient(to top, rgb(var(--t-glow-b) / 0.1), transparent 70%),
+    repeating-linear-gradient(to bottom, transparent 0 14px, rgb(var(--t-bg-rgb) / 0.35) 14px 18px);
+  -webkit-mask-image: linear-gradient(to top, #000, transparent);
+  mask-image: linear-gradient(to top, #000, transparent);
+}
+
+@keyframes sunset-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+/* ============ 極光：上方兩條光帶左右飄動 ============ */
+html.theme-aurora .layout-container-modern::before,
+html.theme-aurora .layout-container-modern::after {
+  left: -30%;
+  right: -30%;
+  top: -10%;
+  height: 55%;
+  filter: blur(40px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent);
+  mask-image: linear-gradient(to bottom, #000 20%, transparent);
+}
+
+html.theme-aurora .layout-container-modern::before {
+  background: linear-gradient(100deg, transparent 10%, rgba(45, 212, 191, 0.38) 30%, rgba(52, 211, 153, 0.28) 45%, transparent 60%, rgba(45, 212, 191, 0.26) 80%, transparent 92%);
+  animation: aurora-sway 22s ease-in-out infinite alternate;
+}
+
+html.theme-aurora .layout-container-modern::after {
+  background: linear-gradient(80deg, transparent 15%, rgba(139, 92, 246, 0.34) 35%, transparent 55%, rgba(167, 139, 250, 0.28) 75%, transparent 90%);
+  animation: aurora-sway 30s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes aurora-sway {
+  from { transform: translate3d(-8%, 0, 0) skewX(-8deg) scaleY(1); opacity: 0.7; }
+  to { transform: translate3d(8%, 4%, 0) skewX(8deg) scaleY(1.25); opacity: 1; }
+}

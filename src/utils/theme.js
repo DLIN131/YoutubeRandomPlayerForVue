@@ -20,6 +20,35 @@ export const THEMES = [
     themeColor: '#07030f',
     // 切換過來時的開機掃描動畫長度（毫秒）
     bootAnimation: 1100
+  },
+  // 下面四個主題的樣式都在 src/styles/theme-palettes.css
+  {
+    id: 'sakura',
+    name: '櫻花',
+    description: '深梅色、粉紅，花瓣飄落',
+    swatch: ['#12070f', '#ec4899', '#c084fc'],
+    themeColor: '#12070f'
+  },
+  {
+    id: 'forest',
+    name: '森林',
+    description: '深綠、翡翠，螢火蟲閃爍',
+    swatch: ['#04100b', '#059669', '#a3e635'],
+    themeColor: '#04100b'
+  },
+  {
+    id: 'sunset',
+    name: '日落',
+    description: '暮色、橘紅，地平線夕陽',
+    swatch: ['#150a10', '#ea580c', '#fb7185'],
+    themeColor: '#150a10'
+  },
+  {
+    id: 'aurora',
+    name: '極光',
+    description: '夜空藍、青綠與紫，極光流動',
+    swatch: ['#030a14', '#0d9488', '#a78bfa'],
+    themeColor: '#030a14'
   }
 ]
 
