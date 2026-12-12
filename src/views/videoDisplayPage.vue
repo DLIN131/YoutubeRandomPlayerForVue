@@ -749,6 +749,8 @@ let keepRadio = false
 
 const loadVideo = async (item, index) => {
   if (!item) return
+  clearTimeout(timeOut)
+  unstartedRetried = false
   tracker.end(!nextChangeIsAuto)
   nextChangeIsAuto = false
   // 自己點了別的歌（不是電台排的、也不是「下一首播放」輪到的）就關掉電台
@@ -981,7 +983,7 @@ const onPlayerError = (code) => {
       code
     })
   }
-  advance(true)
+  autoSkip()
 }
 
 const changeToPrev = () => {
@@ -1005,17 +1007,69 @@ const getPlayerState = (state) => {
     onEnded()
   } else if (state.data === 1) {
     isPlaying.value = true
+    autoSkipsInARow = 0
+    autoplayBlockedShown = false
   } else if (state.data === 2) {
     isPlaying.value = false
     persistSession()
-  } else {
-    timeOut = setTimeout(() => {
-      if (state.data === -1) {
-        advance(true)
-      }
-    }, 2000)
+  } else if (state.data === -1) {
+    timeOut = setTimeout(onStuckUnstarted, 2500)
   }
 }
+
+// ---- 影片一直停在「未開始」(-1) ----
+// 這有兩種可能，要分開處理：
+// 1. 瀏覽器擋了自動播放：使用者還沒在頁面上點過任何東西（例如剛打開網站、接續上次的歌），
+//    或分頁是在背景打開的。這時影片沒有壞，跳下一首也一樣會被擋，以前會因此一路跳下去都不播。
+//    → 停在這首，提示按播放鍵。
+// 2. 影片真的載不起來：先再叫它播一次，還是不動才跳下一首。
+// 另外連續自動跳過太多首（一首都沒播起來）就停下來，避免整個清單被跳完。
+const MAX_AUTO_SKIPS = 6
+let autoSkipsInARow = 0
+let unstartedRetried = false
+let autoplayBlockedShown = false
+
+const autoplayBlocked = () => document.hidden || navigator.userActivation?.hasBeenActive === false
+
+const showAutoplayBlocked = () => {
+  isPlaying.value = false
+  if (autoplayBlockedShown) return
+  autoplayBlockedShown = true
+  ElMessage.info({ message: '瀏覽器擋住了自動播放，按播放鍵就會開始', duration: 5000 })
+}
+
+// 自動跳下一首（影片無法播放時）；連續太多首就停
+const autoSkip = () => {
+  autoSkipsInARow++
+  if (autoSkipsInARow > MAX_AUTO_SKIPS) {
+    autoSkipsInARow = 0
+    isPlaying.value = false
+    ElMessage.warning(`連續 ${MAX_AUTO_SKIPS} 首都無法播放，已先停下來。請確認網路後按播放鍵再試`)
+    return
+  }
+  advance(true)
+}
+
+const onStuckUnstarted = () => {
+  if (playerState.value !== -1 || audioTrack.value) return
+  if (autoplayBlocked()) {
+    showAutoplayBlocked()
+    return
+  }
+  if (!unstartedRetried) {
+    unstartedRetried = true
+    playVideo()
+    timeOut = setTimeout(onStuckUnstarted, 3000)
+    return
+  }
+  autoSkip()
+}
+
+// 背景分頁切回來時，被擋著的那首再試著播
+const onVisibilityResume = () => {
+  if (!document.hidden && playerState.value === -1 && currentItem.value && !audioTrack.value) playVideo()
+}
+document.addEventListener('visibilitychange', onVisibilityResume)
 
 // 每 0.5 秒讀一次播放位置；播放記錄、歌詞、跳過片段、睡眠定時都靠它
 const position = ref(0)
@@ -1616,6 +1670,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeyDown)
   window.removeEventListener('pagehide', onPageHide)
+  document.removeEventListener('visibilitychange', onVisibilityResume)
   clearTimeout(timeOut)
   clearInterval(tickTimer)
   clearInterval(lyricsTimer)
