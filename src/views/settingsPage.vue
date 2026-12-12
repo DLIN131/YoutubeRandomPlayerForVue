@@ -62,6 +62,54 @@
         </p>
       </section>
 
+      <!-- 主題特效 -->
+      <section class="card">
+        <h3 class="card-title">主題特效</h3>
+        <div class="flex flex-col divide-y divide-white/5">
+          <label class="setting-row">
+            <span class="min-w-0">
+              <span class="setting-name">背景動畫</span>
+              <span class="setting-desc">每個主題的背景光霧、光束、夕陽、極光、網格慢慢流動；關掉後背景停在原地</span>
+            </span>
+            <input v-model="settings.fxBackground" type="checkbox" role="switch" class="switch">
+          </label>
+          <label class="setting-row">
+            <span class="min-w-0">
+              <span class="setting-name">粒子特效</span>
+              <span class="setting-desc">櫻花瓣、螢火蟲、火光與飛鳥、星空流星、數位雨…會跟著滑鼠躲開或靠近，點一下會噴出光點。最耗效能的一項</span>
+            </span>
+            <input v-model="settings.fxParticles" type="checkbox" role="switch" class="switch">
+          </label>
+          <label class="setting-row">
+            <span class="min-w-0">
+              <span class="setting-name">介面動效</span>
+              <span class="setting-desc">播放鍵光環、正在播放的歌發光與流光、標題漸層流動、按鈕光澤</span>
+            </span>
+            <input v-model="settings.fxInterface" type="checkbox" role="switch" class="switch">
+          </label>
+          <div class="setting-row" :class="{ 'opacity-40 pointer-events-none': !settings.fxParticles }">
+            <span class="min-w-0">
+              <span class="setting-name">粒子強度</span>
+              <span class="setting-desc">省電：粒子少、每秒 30 張；華麗：粒子多、畫面更細緻</span>
+            </span>
+            <div class="seg shrink-0" role="radiogroup" aria-label="粒子強度">
+              <button
+                v-for="option in fxQualityOptions"
+                :key="option.value"
+                type="button"
+                role="radio"
+                :aria-checked="settings.fxQuality === option.value"
+                :class="['seg-option', { 'is-active': settings.fxQuality === option.value }]"
+                @click="settings.fxQuality = option.value"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
+          <p v-if="reducedMotion" class="pt-3 text-xs text-amber-300/90">系統已開啟「減少動態效果」，所以這些動畫目前不會播放。</p>
+        </div>
+      </section>
+
       <!-- 自訂背景 -->
       <section class="card">
         <h3 class="card-title">自訂背景</h3>
@@ -175,6 +223,14 @@ const router = useRouter()
 
 const bgInput = ref(null)
 const restoreInput = ref(null)
+
+// ---- 主題特效 ----
+const fxQualityOptions = [
+  { value: 'low', label: '省電' },
+  { value: 'normal', label: '標準' },
+  { value: 'high', label: '華麗' }
+]
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ---- Last.fm ----
 const lastfmKeyInput = ref(settings.lastfmApiKey)
@@ -346,6 +402,19 @@ const onPickBackup = async (event) => {
 
 .setting-desc {
   @apply block text-xs text-gray-400 mt-0.5;
+}
+
+/* 三段選擇（粒子強度） */
+.seg {
+  @apply inline-flex p-1 rounded-xl bg-black/30 border border-white/5;
+}
+
+.seg-option {
+  @apply h-8 px-3 rounded-lg text-xs font-semibold text-gray-400 transition-colors duration-150 hover:text-white;
+}
+
+.seg-option.is-active {
+  @apply bg-indigo-500 text-white;
 }
 
 /* 開關 */

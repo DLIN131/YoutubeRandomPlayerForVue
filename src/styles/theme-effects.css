@@ -1,0 +1,242 @@
+/* ============================================================
+   主題特效與開關
+   設定頁的三個開關會在 <html> 加 class（App.vue）：
+   - fx-no-bg     背景動畫關掉（背景圖層停在原地，不會整個消失）
+   - fx-no-ui     介面動效關掉（播放光環、流光、標題閃光…）
+   - fx-particles 粒子特效開著（canvas 在 components/themeParticles.vue）
+   系統開了「減少動態效果」時，全部動畫都停。
+   ============================================================ */
+
+/* 外框自成一個堆疊層：背景圖層和粒子畫布用 z-index -1，永遠在所有內容下面 */
+.layout-container-modern {
+  isolation: isolate;
+}
+
+/* 粒子開著時，主內容區原本寫死的深藍底改成透明，粒子才透得出來（外框本身已經是同一個底色） */
+html.fx-particles .layout-container-modern main.bg-\[\#020617\] {
+  background-color: transparent;
+}
+
+/* 半透明的內容卡片加上毛玻璃：粒子從後面透出來是模糊的光點，不會和文字搶 */
+html.fx-particles :is(.card, .stat-card, .control-card) {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* ---------------- 預設主題的背景：兩團靛藍、青色光霧慢慢漂移 ---------------- */
+html.theme-default .layout-container-modern::before,
+html.theme-default .layout-container-modern::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 65vmax;
+  height: 65vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+html.theme-default .layout-container-modern::before {
+  left: -22vmax;
+  top: -28vmax;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.2), rgba(99, 102, 241, 0.05) 45%, transparent 68%);
+  animation: default-drift-a 26s ease-in-out infinite alternate;
+}
+
+html.theme-default .layout-container-modern::after {
+  right: -24vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.14), rgba(34, 211, 238, 0.04) 45%, transparent 68%);
+  animation: default-drift-b 32s ease-in-out infinite alternate;
+}
+
+@keyframes default-drift-a {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(16vmax, 14vmax, 0) scale(1.18); }
+}
+
+@keyframes default-drift-b {
+  from { transform: translate3d(0, 0, 0) scale(1.1); }
+  to { transform: translate3d(-18vmax, -12vmax, 0) scale(0.92); }
+}
+
+/* ============================================================
+   介面動效（預設、櫻花、森林、日落、極光共用，顏色跟著主題色票走）
+   賽博風有自己的一套（theme-cyber.css）。
+   ============================================================ */
+
+/* ---- 標題：漸層色帶慢慢流過 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) .brand-title {
+  background-image: linear-gradient(90deg, rgb(var(--c-indigo-400)), rgb(var(--c-cyan-400)), rgb(var(--c-indigo-300)), rgb(var(--c-indigo-400)));
+  background-size: 300% 100%;
+  animation: fx-title-flow 8s linear infinite;
+}
+
+@keyframes fx-title-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 300% 50%; }
+}
+
+/* ---- 播放中：播放鍵往外擴散兩圈光環 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) .play-btn,
+html:not(.fx-no-ui):not(.theme-cyber) .mini-btn.is-main {
+  position: relative;
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) .play-btn.is-playing::before,
+html:not(.fx-no-ui):not(.theme-cyber) .play-btn.is-playing::after,
+html:not(.fx-no-ui):not(.theme-cyber) .mini-btn.is-main.is-playing::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  border: 2px solid rgb(var(--c-indigo-400));
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fx-ring 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) .play-btn.is-playing::after {
+  border-color: rgb(var(--c-cyan-400));
+  animation-delay: 1.3s;
+}
+
+@keyframes fx-ring {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+/* ---- 正在播放的歌：外框呼吸發光 + 一道光掃過 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) .queue-item {
+  overflow: hidden;
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) .queue-item.is-playing {
+  animation: fx-breathe 3.2s ease-in-out infinite;
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) .queue-item.is-playing::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgb(var(--c-indigo-300) / 0.14) 50%, transparent);
+  transform: translateX(-100%);
+  will-change: transform;
+  animation: fx-sheen 3.6s ease-in-out infinite;
+}
+
+@keyframes fx-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--c-indigo-400) / 0); }
+  50% { box-shadow: 0 0 22px -4px rgb(var(--c-indigo-400) / 0.5); }
+}
+
+@keyframes fx-sheen {
+  0% { transform: translateX(-100%); }
+  65%, 100% { transform: translateX(260%); }
+}
+
+/* ---- 控制卡：主題色的光暈慢慢呼吸 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) .control-card {
+  animation: fx-card-glow 6s ease-in-out infinite;
+}
+
+@keyframes fx-card-glow {
+  0%, 100% { box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.6), 0 0 40px -22px rgb(var(--c-indigo-500) / 0.2); }
+  50% { box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.6), 0 0 50px -14px rgb(var(--c-indigo-500) / 0.45); }
+}
+
+/* ---- 滑過主要按鈕：一道光掃過 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) :is(.cta-primary, .btn-primary) {
+  position: relative;
+  overflow: hidden;
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) :is(.cta-primary, .btn-primary)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28) 50%, transparent);
+  transform: translateX(-120%);
+}
+
+html:not(.fx-no-ui):not(.theme-cyber) :is(.cta-primary, .btn-primary):not(:disabled):hover::after {
+  animation: fx-button-sweep 0.7s ease-out;
+}
+
+@keyframes fx-button-sweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(260%); }
+}
+
+/* ---- 卡片、清單列滑過：主題色的光邊 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) :is(.glass-card, .queue-item, .song-row, .smart-card):hover {
+  border-color: rgb(var(--c-indigo-400) / 0.35);
+  box-shadow: 0 8px 28px -12px rgb(var(--c-indigo-500) / 0.55);
+}
+
+/* ---- 側邊選單目前的頁面：文字微微發光 ---- */
+html:not(.fx-no-ui):not(.theme-cyber) .el-menu-item.is-active {
+  text-shadow: 0 0 12px rgb(var(--c-indigo-400) / 0.7);
+}
+
+/* ============================================================
+   開關
+   ============================================================ */
+
+/* 背景動畫關掉：每個主題的背景圖層停在原地 */
+html.fx-no-bg .layout-container-modern::before,
+html.fx-no-bg .layout-container-modern::after {
+  animation: none !important;
+}
+
+/* 賽博風的 CRT 掃描光帶是一直在動的背景，直接拿掉 */
+html.fx-no-bg.theme-cyber #app::after {
+  display: none;
+}
+
+/* 介面動效關掉：賽博風的那一套也停掉（和「減少動態效果」相同的清單） */
+html.fx-no-ui.theme-cyber .brand-title,
+html.fx-no-ui.theme-cyber .player-container::before,
+html.fx-no-ui.theme-cyber .now-label::after,
+html.fx-no-ui.theme-cyber main > .fade-enter-active,
+html.fx-no-ui.theme-cyber [class]:hover::after {
+  animation: none !important;
+}
+
+html.fx-no-ui.theme-cyber .brand-title::before,
+html.fx-no-ui.theme-cyber .brand-title::after,
+html.fx-no-ui.theme-cyber .player-container::after,
+html.fx-no-ui.theme-cyber .control-card::after,
+html.fx-no-ui.theme-cyber .play-btn.is-playing::before,
+html.fx-no-ui.theme-cyber .play-btn.is-playing::after,
+html.fx-no-ui.theme-cyber .mini-btn.is-main.is-playing::before,
+html.fx-no-ui.theme-cyber .queue-item.is-playing::after {
+  display: none;
+}
+
+/* 系統「減少動態效果」：背景圖層和介面動效都停 */
+@media (prefers-reduced-motion: reduce) {
+  .layout-container-modern::before,
+  .layout-container-modern::after,
+  .brand-title,
+  .queue-item.is-playing,
+  .control-card {
+    animation: none !important;
+  }
+
+  .play-btn.is-playing::before,
+  .play-btn.is-playing::after,
+  .mini-btn.is-main.is-playing::before,
+  .queue-item.is-playing::after {
+    display: none;
+  }
+}

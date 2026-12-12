@@ -19,16 +19,21 @@ export const useSettingsStore = defineStore('settings', () => {
   const autoplayRadio = ref(true)
   // 網站主題（utils/theme.js 的 THEMES）
   const theme = ref('default')
+  // 主題特效（為了效能可以分開關）：背景動畫、粒子特效、介面動效，以及特效強度 low / normal / high
+  const fxBackground = ref(true)
+  const fxParticles = ref(true)
+  const fxInterface = ref(true)
+  const fxQuality = ref('normal')
 
   const cycleRepeatMode = () => {
     const order = ['all', 'one', 'off']
     repeatMode.value = order[(order.indexOf(repeatMode.value) + 1) % order.length]
   }
 
-  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, lastfmApiKey, autoplayRadio, theme, cycleRepeatMode }
+  return { repeatMode, smartShuffle, skipSegments, backgroundOpacity, showLyrics, lastfmApiKey, autoplayRadio, theme, fxBackground, fxParticles, fxInterface, fxQuality, cycleRepeatMode }
 }, {
   persist: {
     storage: localStorage,
-    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics', 'lastfmApiKey', 'autoplayRadio', 'theme']
+    paths: ['repeatMode', 'smartShuffle', 'skipSegments', 'backgroundOpacity', 'showLyrics', 'lastfmApiKey', 'autoplayRadio', 'theme', 'fxBackground', 'fxParticles', 'fxInterface', 'fxQuality']
   }
 })

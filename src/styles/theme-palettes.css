@@ -2,8 +2,9 @@
    四個配色主題：櫻花、森林、日落、極光（html.theme-sakura / forest / sunset / aurora）
    - 色票：換掉 indigo（主色）、cyan（輔色）、gray（帶主題色的灰）
    - 表面：背景、玻璃面板、對話框、選單、提示訊息改成主題的深色
-   - 背景動畫：每個主題一個（花瓣、螢火蟲、夕陽、極光），只動 transform / opacity，
-     系統設定「減少動態效果」時會停住
+   - 背景動畫：每個主題一組（櫻花光霧、森林光束與霧、夕陽、極光），只動 transform / opacity；
+     粒子（花瓣、螢火蟲、火光、星空）在 utils/particleEffects.js，
+     開關與「減少動態效果」在 theme-effects.css
    所有規則都掛在這四個 class 底下，選其他主題時完全不影響。
    ============================================================ */
 
@@ -306,84 +307,87 @@ html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) :focus-visib
   outline-color: rgb(var(--c-indigo-300));
 }
 
-/* ---- 背景動畫層：在所有內容下面，不擋點擊 ---- */
+/* 播放鍵原本寫死靛藍色，改成主題色 */
+html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .play-btn {
+  background: linear-gradient(145deg, rgb(var(--c-indigo-500)), rgb(var(--c-indigo-700)));
+}
+
+/* ---- 背景動畫層：在所有內容下面（z-index -1，外框是獨立堆疊層），不擋點擊 ---- */
 html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern::before,
 html:is(.theme-sakura, .theme-forest, .theme-sunset, .theme-aurora) .layout-container-modern::after {
   content: '';
   position: absolute;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
-/* ============ 櫻花：花瓣慢慢飄落（兩層速度不同，看起來有遠近）============ */
+/* ============ 櫻花：粉色與紫色的光霧慢慢漂移、變換大小（花瓣由粒子特效畫）============ */
 html.theme-sakura .layout-container-modern::before,
 html.theme-sakura .layout-container-modern::after {
-  left: -10%;
-  right: -10%;
-  top: -320px;
-  height: calc(100% + 320px);
-  background-repeat: repeat;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
 }
 
 html.theme-sakura .layout-container-modern::before {
-  background-image:
-    radial-gradient(7px 4px at 12% 18%, rgba(255, 192, 220, 0.55), transparent 70%),
-    radial-gradient(5px 3px at 63% 42%, rgba(255, 205, 228, 0.45), transparent 70%),
-    radial-gradient(6px 4px at 38% 77%, rgba(255, 180, 212, 0.5), transparent 70%),
-    radial-gradient(4px 3px at 86% 66%, rgba(255, 214, 234, 0.4), transparent 70%);
-  background-size: 260px 320px;
-  animation: sakura-fall 26s linear infinite;
+  left: -20vmax;
+  top: -25vmax;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.22), rgba(236, 72, 153, 0.06) 45%, transparent 68%);
+  animation: sakura-mist-a 24s ease-in-out infinite alternate;
 }
 
 html.theme-sakura .layout-container-modern::after {
-  background-image:
-    radial-gradient(10px 6px at 24% 30%, rgba(255, 170, 205, 0.4), transparent 70%),
-    radial-gradient(8px 5px at 74% 80%, rgba(255, 196, 222, 0.35), transparent 70%);
-  background-size: 420px 320px;
-  filter: blur(0.6px);
-  animation: sakura-fall 17s linear infinite -6s;
+  right: -25vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.2), rgba(244, 114, 182, 0.06) 45%, transparent 68%);
+  animation: sakura-mist-b 30s ease-in-out infinite alternate;
 }
 
-@keyframes sakura-fall {
-  0% { transform: translate3d(0, 0, 0) rotate(0.001deg); }
-  50% { transform: translate3d(40px, 160px, 0); }
-  100% { transform: translate3d(0, 320px, 0); }
+@keyframes sakura-mist-a {
+  from { transform: translate3d(0, 0, 0) scale(1); opacity: 0.8; }
+  to { transform: translate3d(18vmax, 12vmax, 0) scale(1.2); opacity: 1; }
 }
 
-/* ============ 森林：螢火蟲一閃一閃 ============ */
-html.theme-forest .layout-container-modern::before,
-html.theme-forest .layout-container-modern::after {
-  inset: 0;
-  background-repeat: repeat;
+@keyframes sakura-mist-b {
+  from { transform: translate3d(0, 0, 0) scale(1.15); opacity: 1; }
+  to { transform: translate3d(-20vmax, -10vmax, 0) scale(0.95); opacity: 0.75; }
 }
 
+/* ============ 森林：從樹梢灑下來的光束左右擺動 + 地面流動的霧 ============ */
 html.theme-forest .layout-container-modern::before {
-  background-image:
-    radial-gradient(3px 3px at 15% 25%, rgba(217, 249, 157, 0.9), transparent 70%),
-    radial-gradient(2px 2px at 70% 60%, rgba(190, 242, 100, 0.8), transparent 70%),
-    radial-gradient(3px 3px at 45% 85%, rgba(217, 249, 157, 0.85), transparent 70%);
-  background-size: 340px 300px;
-  animation: forest-glow 4.5s ease-in-out infinite, forest-drift 30s ease-in-out infinite alternate;
+  left: -20%;
+  right: -20%;
+  top: -10%;
+  height: 90%;
+  background: repeating-linear-gradient(105deg, transparent 0 70px, rgba(167, 243, 208, 0.07) 70px 110px, transparent 110px 190px, rgba(217, 249, 157, 0.05) 190px 215px);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  transform-origin: top center;
+  animation: forest-rays 16s ease-in-out infinite alternate;
 }
 
 html.theme-forest .layout-container-modern::after {
-  background-image:
-    radial-gradient(2px 2px at 30% 45%, rgba(236, 252, 203, 0.85), transparent 70%),
-    radial-gradient(3px 3px at 85% 15%, rgba(190, 242, 100, 0.8), transparent 70%),
-    radial-gradient(2px 2px at 55% 70%, rgba(217, 249, 157, 0.8), transparent 70%);
-  background-size: 280px 360px;
-  animation: forest-glow 5.5s ease-in-out infinite -2.5s, forest-drift 38s ease-in-out infinite alternate-reverse;
+  left: -50%;
+  right: -50%;
+  bottom: -5%;
+  height: 38%;
+  background:
+    radial-gradient(30% 60% at 20% 70%, rgba(110, 231, 183, 0.12), transparent 70%),
+    radial-gradient(35% 55% at 60% 80%, rgba(16, 185, 129, 0.12), transparent 70%),
+    radial-gradient(25% 50% at 90% 70%, rgba(163, 230, 53, 0.08), transparent 70%);
+  animation: forest-mist 40s linear infinite alternate;
 }
 
-@keyframes forest-glow {
-  0%, 100% { opacity: 0.15; }
+@keyframes forest-rays {
+  from { transform: rotate(-4deg); opacity: 0.6; }
   50% { opacity: 1; }
+  to { transform: rotate(4deg); opacity: 0.7; }
 }
 
-@keyframes forest-drift {
-  from { transform: translate3d(-20px, 10px, 0); }
-  to { transform: translate3d(20px, -20px, 0); }
+@keyframes forest-mist {
+  from { transform: translate3d(-12%, 0, 0); }
+  to { transform: translate3d(12%, -4%, 0); }
 }
 
 /* ============ 日落：地平線上的夕陽慢慢呼吸 ============ */

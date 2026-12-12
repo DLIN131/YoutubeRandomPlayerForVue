@@ -7,6 +7,8 @@
       :style="{ backgroundImage: `url(${backgroundImage})`, opacity: settings.backgroundOpacity }"
       aria-hidden="true"
     ></div>
+    <!-- 主題粒子特效（設定頁可以關掉） -->
+    <themeParticles v-if="settings.fxParticles" />
     <!-- Full-Screen Mobile Menu Overlay (滿版過渡動畫選單) -->
     <transition name="full-menu">
       <div
@@ -694,6 +696,7 @@ import { useRoute } from 'vue-router'
 import videoDisplayPage from './videoDisplayPage.vue'
 import mixPlaylistsDialog from '../components/mixPlaylistsDialog.vue'
 import themePicker from '../components/themePicker.vue'
+import themeParticles from '../components/themeParticles.vue'
 import { backgroundImage } from '../utils/appBackground'
 import {
   House, Download, Expand, Fold, List, CaretBottom,
